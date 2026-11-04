@@ -19,7 +19,7 @@
 > [!CAUTION]
 > Telephony generates secrets (Asterisk configs, Twilio auth token, ACS Event Grid secret). Keep generated files out of source control and see [Security notes](#security-notes).
 
-Adds real phone calls and document grounding (RAG) while keeping **all three apps on one subscription and one Foundry resource**. The APIs use distinct hosts/routes and limits, **not one literal WebSocket URL or one quota pool**. Admission is per app. The recommended `scripts\demo.ps1` workflow includes Search and lets you opt into ACS, Twilio, and Asterisk; the browser experience remains available on all three apps.
+Adds real phone calls and optional document grounding (RAG) while keeping **all three apps on one subscription and one Foundry resource**. The APIs use distinct hosts/routes and limits, **not one literal WebSocket URL or one quota pool**. Admission is per app. The recommended `scripts\demo.ps1` workflow includes Search and lets you opt into ACS, Twilio, and Asterisk; the browser experience remains available on all three apps. The default profile is now a [ZIP-code weather assistant](../README.md#weather-demo); RAG sections below apply to `config\support-agent-profile.json`. Phone routing is unchanged: callers hear the selected profile's greeting and use the same tools as browser sessions.
 
 ## Recommended wrapper phone setup
 
@@ -410,11 +410,11 @@ To reach it **directly from Asterisk**, use `chan_websocket` as shown above.
 | Step | What it proves | How |
 |---|---|---|
 | 1 | All three apps respond and report shared-platform configuration (not an upstream audio test) | `GET /healthz` succeeds; `GET /api/info` shows the intended backend, `telephony`, and `knowledge: azure-ai-search:knowledge` |
-| 2 | RAG over browser | Ask a how-to question; the tool pane shows `search_knowledge_base` with index results |
-| 3 | RAG over phone | Call each number and ask the same question; logs show `phone_tool_call` |
+| 2 | Weather over browser | Ask for weather in `02108`; the tool pane shows `get_weather` and Boston, Massachusetts. With the optional support profile, instead ask a how-to question and check `search_knowledge_base`. |
+| 3 | Weather over phone | Call each number, provide a five-digit ZIP, ask for tomorrow, then another ZIP; logs show `phone_tool_call`. Confirm correct place, returned units, attribution, and no fabricated weather. RAG requires the optional support profile. |
 | 4 | Barge-in on the phone | Talk over the agent; agent playback stops as soon as the upstream VAD reports speech |
 | 5 | Admission control within one app | Set that app's `MAX_CONCURRENT_SESSIONS=2`, place 3 calls to it; the 3rd gets ACS/Twilio overflow/busy or Asterisk `HANGUP` for dialplan fallback |
-| 6 | Concurrency and quota | Browser/probe sweep 1/4/10/20, then repeat with real calls; compare TTFA p50/p90 and tokens/min per API (see [04-testing](04-testing.md)) |
+| 6 | Concurrency and quota | Use the time-only prompts for browser/probe sweeps 1/4/10/20; compare TTFA p50/p90 and tokens/min per API (see [04-testing](04-testing.md)). Keep weather validation single-session; do not capacity-test the public ZIP/weather services. |
 
 Logs (Log Analytics → `ContainerAppConsoleLogs_CL`): `voice_session_start/end` now include
 `channel` (`browser`, `acs`, `twilio`, `asterisk`) so browser and phone results can be separated.
@@ -469,4 +469,4 @@ Logs (Log Analytics → `ContainerAppConsoleLogs_CL`): `voice_session_start/end`
 
 **Next:** [09 Environment variables](./09-environment-variables.md)
 
-*Last updated: 2026-10-02*
+*Last updated: 2026-11-04*

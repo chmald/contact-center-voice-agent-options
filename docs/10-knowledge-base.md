@@ -12,7 +12,7 @@
 
 ![version](./assets/badges/version.svg) ![Optional](./assets/badges/optional.svg) ![Static only](./assets/badges/static-only.svg)
 
-All three examples ground answers with the same `search_knowledge_base` tool. This page covers the
+With the optional `config\support-agent-profile.json` selected, all three examples ground answers with the same `search_knowledge_base` tool. The default `config\agent-profile.json` is now a live ZIP-code weather assistant and does not query these synthetic datasets. This page covers the
 **synthetic** knowledge base that ships with the demo and how to put it in Azure AI Search.
 
 > [!NOTE]
@@ -26,7 +26,7 @@ All three examples ground answers with the same `search_knowledge_base` tool. Th
 | <img src="./assets/icons/file.svg" width="24" alt=""/> | Articles | 40 short service-desk articles in `config\knowledge-base.json` |
 | <img src="./assets/icons/file.svg" width="24" alt=""/> | Request records | 30 records `SR-1001`…`SR-1030` in `config\sample-data.json` |
 | <img src="./assets/icons/ai-search.svg" width="24" alt=""/> | Index | Azure AI Search index `knowledge` (keyword + semantic ranker), loaded by the `knowledge\` azd project |
-| <img src="./assets/icons/gear.svg" width="24" alt=""/> | Tool | `search_knowledge_base` in `config\agent-profile.json`, handled by `knowledge_search` |
+| <img src="./assets/icons/gear.svg" width="24" alt=""/> | Tool | `search_knowledge_base` in `config\support-agent-profile.json`, handled by `knowledge_search` |
 
 [![Knowledge base flow: from JSON articles to the index and the voice agent tool](./assets/knowledge-base-flow.png)](./assets/knowledge-base-flow.png)
 
@@ -153,4 +153,4 @@ region). The semantic ranker's free plan covers a demo's query volume. Remove it
 
 **Next:** [Back to the README](../README.md)
 
-*Last updated: 2026-10-02*
+*Last updated: 2026-11-04*

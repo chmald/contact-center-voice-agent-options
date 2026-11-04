@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .profile import AgentProfile, ToolSpec
 from .rag import knowledge_search
+from .weather import weather_lookup
 
 Handler = Callable[[dict[str, Any], ToolSpec, AgentProfile], dict[str, Any] | Awaitable[dict[str, Any]]]
 
@@ -79,6 +80,7 @@ async def _current_time(
 
 
 HANDLERS: dict[str, Handler] = {
+    "weather_lookup": weather_lookup,
     "record_lookup": _record_lookup,
     "current_time": _current_time,
     "knowledge_search": knowledge_search,

@@ -308,7 +308,7 @@ Give me a one-sentence greeting.
 
 ### E3. Tool turn
 
-Open `config\sample-data.json`, choose one sample record ID, and ask for its status through the browser text box. This confirms the server-side tool path without hardcoding a record value in the docs.
+Ask "What's the weather in 02108?" through the browser text box. Confirm `get_weather` returns Boston, Massachusetts with the latest reported station readings and named NWS day/night forecasts through tomorrow. No weather key is needed. Repeat with `90210`, then `00000` to check the not-found path. The default profile no longer uses synthetic request records; see the [weather walkthrough and provider terms](../README.md#weather-demo). The optional support profile still uses `config\sample-data.json`.
 
 **Checkpoint E**
 
@@ -435,4 +435,4 @@ Only add `--purge` if you deliberately want irreversible purge behavior. Check s
 
 ---
 
-*Last updated: 2026-10-02*
+*Last updated: 2026-11-04*

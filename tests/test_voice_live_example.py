@@ -203,12 +203,12 @@ def test_session_update_shape_voice_inference_and_validation(profile_path, monke
 
 
 @pytest.mark.asyncio
-async def test_voice_live_bridge_end_to_end_beta_tool_flow(profile_path):
+async def test_voice_live_bridge_end_to_end_beta_tool_flow(support_profile_path):
     server = FakeRealtimeServer(dialect="beta", script_function_call=True)
     await server.start()
     provider = FakeTokenProvider()
     bridge, emitted = _bridge(
-        profile_path,
+        support_profile_path,
         VoiceLiveSettings(endpoint=server.url),
         provider,
     )

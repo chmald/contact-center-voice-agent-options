@@ -48,7 +48,7 @@ Test plan for proving the three browser voice agents work, stay reusable, and ca
 
 ## Live validation
 
-The [CHANGELOG](../CHANGELOG.md) records these runs as **verified live on 2026-09-29**. Nothing on this page is claimed live beyond them.
+The [CHANGELOG](../CHANGELOG.md) records the Azure runs below as **verified live on 2026-09-29**. On **2026-11-04**, the keyless `get_weather` handler was separately exercised against Zippopotam.us and NWS for `02108` and `90210`, returning place, latest station readings, and named day/night forecasts through tomorrow; `00000` returned the expected not-found error. This was an HTTP tool check only, **not an Azure voice session or a real phone call**. Boston's station description and feels-like values were not reported and remained `null`. The weather bridges and Twilio media path are tested with local fakes; deployed weather voice/call validation remains pending.
 
 | Environment | What the CHANGELOG records | Version |
 |---|---|---|
@@ -86,6 +86,7 @@ What the suite covers:
 | `tests\test_bridge_core.py` | Shared bridge event aliases, audio and transcript relay, tool round trip, `function_call_output` shape, history trimming, interrupt handling, benign-error filtering, and two sequencing regressions: follow-up `response.create` must wait for the function-call `response.done`, and a turn typed during the greeting cancels the greeting before creating the new response |
 | `tests\test_metrics.py` | TTFA, response latency, nested usage extraction, missing usage defaults, cached tokens, audio/text token counters, and tokens per minute |
 | `tests\test_profile_and_tools.py` | Profile validation, duplicate tool rejection, handler validation, `lookup_request_status`, missing records, and time-zone fallback |
+| `tests\test_weather.py` | Keyless NWS HTTP contracts against local fakes: leading-zero ZIPs, station observations, named day/night periods, unit conversion, User-Agent/no-auth headers, null/stale readings, provider-link validation, invalid input, HTTP failures and deadline enforcement; weather round trips through all three bridges and a Twilio media session |
 | `tests\test_server.py` | `/healthz`, `/api/info`, WebSocket happy path, and admission control returning `busy` when `MAX_CONCURRENT_SESSIONS` is exceeded |
 | `tests\test_voice_live_example.py` | Voice Live endpoint construction, token scope, flat session schema, Azure and OpenAI voice config, transcription defaults, beta-style event compatibility, Dockerfile COPY guards, Bicep RBAC and local-auth guards, and `azure.yaml` remote build guards |
 | `tests\test_realtime_example.py` | Realtime GA `/openai/v1/realtime` URL with no `api-version`, no `OpenAI-Beta` header, token-scope override, nested GA session schema, optional transcription deployment, GA fake-upstream tool flow, Dockerfile COPY guards, Bicep model deployment guards, and `azure.yaml` remote build guards |
@@ -117,8 +118,9 @@ Run each check against `examples\voice-live-api`, `examples\realtime-api`, and `
 | Greeting | Open browser, click **Start**, allow mic | Assistant greeting plays once if configured in `config\agent-profile.json` |
 | Voice turn | Speak one short question | Transcript and audio response appear; metrics panel updates |
 | Typed turn | Type a short message into the text box | User bubble, assistant response, and metrics appear |
-| Tool lookup found | Type `What's the status of request SR-1001?` | Tools panel shows `lookup_request_status`; response references the fictional Contoso service desk status |
-| Tool lookup not found | Type `What's the status of request SR-9999?` | Tool result has `found: false`; assistant does not invent a record |
+| Tool lookup found | Type `What's the weather in 02108?` | Tools panel shows `get_weather`; response names Boston, Massachusetts and uses returned readings and units |
+| Tool lookup not found | Type `What's the weather in 00000?` | Tool returns a ZIP-not-found error; assistant asks for another ZIP without inventing weather |
+| Follow-up | Ask "What about tomorrow? Will it rain?" then "Now check 90210" | Fresh tool results, correct forecast day and location, spoken provider attribution |
 | Barge-in | Speak while assistant audio is still playing | Browser playback flushes on `speech_started`; new turn proceeds |
 | Typed barge-in | Type a question while the greeting is still playing | Greeting stops (`interrupted`), no upstream error appears, and the typed question is answered |
 | Busy response | Temporarily set `MAX_CONCURRENT_SESSIONS` to `1`, provision, then open two sessions | Second session receives `busy` and WebSocket close code 1013 rather than dead air |
@@ -150,7 +152,7 @@ azd provision
 
 ## Quality and regression harness
 
-The load probe opens N concurrent WebSocket sessions and sends scripted text turns. It measures app-side TTFA, response latency, usage tokens, estimated TPM, aggregate TPM, and busy counts.
+The load probe opens N concurrent WebSocket sessions and sends scripted text turns. It measures app-side TTFA, response latency, usage tokens, estimated TPM, aggregate TPM, and busy counts. Default prompts now exercise `get_current_time`, which is available in both profiles and does not call public providers. Validate weather in a single session separately; do not capacity-test the public ZIP/weather services or mix time-only capacity results with weather latency.
 
 Exact CLI flags from `loadtest\concurrency_probe.py`:
 
@@ -233,7 +235,7 @@ Compare:
 - Busy counts.
 - Errors and 429s.
 - Voice quality notes from the same listener and audio setup.
-- Tool-call behavior for SR-1001 and SR-9999.
+- Tool-call behavior for a valid leading-zero ZIP (`02108`) and an unknown ZIP (`00000`).
 
 ### Bake-off validation
 
@@ -344,10 +346,10 @@ Foundry voice-agent observability to check:
 | Step | | Action | Gate |
 |---|---|---|---|
 | **1** | <img src="./assets/icons/powershell.svg" width="28" alt=""> | `python scripts\probe-asterisk.py --url wss://<app-fqdn>/telephony/asterisk/media` | ☐ Agent audio returned; wrong secret → HTTP 403 |
-| **2** | <img src="./assets/icons/communication-services.svg" width="28" alt=""> | Place a real call to the Asterisk extension | ☐ RAG and barge-in checks repeat on the phone channel |
+| **2** | <img src="./assets/icons/communication-services.svg" width="28" alt=""> | Place a real call to the Asterisk extension | ☐ ZIP-code weather and barge-in checks repeat on the phone channel; RAG requires the alternate support profile |
 | **3** | <img src="./assets/icons/log-analytics.svg" width="28" alt=""> | Filter logs by the `channel` field (`browser`, `acs`, `twilio`, `asterisk`) | ☐ Browser and narrowband phone results kept separate |
 
-**Asterisk channel:** `python scripts\probe-asterisk.py --url wss://<app-fqdn>/telephony/asterisk/media` (simulates `chan_websocket`: Basic auth, `media` subprotocol, JSON `MEDIA_START`, slin24). Pass criteria: agent audio returned; wrong secret → HTTP 403. Then place a real call to the Asterisk extension and repeat the RAG and barge-in checks.
+**Asterisk channel:** `python scripts\probe-asterisk.py --url wss://<app-fqdn>/telephony/asterisk/media` (simulates `chan_websocket`: Basic auth, `media` subprotocol, JSON `MEDIA_START`, slin24). Pass criteria: agent audio returned; wrong secret → HTTP 403. Then place a real call to the Asterisk extension and repeat the ZIP-code weather and barge-in checks. RAG checks apply only when the alternate support profile is selected.
 
 When the shared platform and telephony are enabled, run the phone test plan in
 [07 — Telephony and the shared AI endpoint](07-telephony-and-shared-endpoint.md#test-plan): RAG on
@@ -375,11 +377,11 @@ and narrowband phone results separate.
 
 - [ ] All apps are pre-warmed before the walkthrough.
 - [ ] Browser mic permission already tested.
-- [ ] SR-1001 and SR-9999 tool paths tested.
+- [ ] Valid ZIP, leading-zero ZIP, unknown ZIP, tomorrow follow-up, and provider-unavailable paths tested.
 - [ ] Load-test result JSON is available for backup evidence.
 
 ---
 
 Next: [05 - Troubleshooting](./05-troubleshooting.md) →
 
-*Last updated: 2026-10-02*
+*Last updated: 2026-11-04*

@@ -194,12 +194,12 @@ def test_ga_session_shape_defaults_variants_and_validation(profile_path):
 
 
 @pytest.mark.asyncio
-async def test_realtime_bridge_end_to_end_ga_tool_flow(profile_path):
+async def test_realtime_bridge_end_to_end_ga_tool_flow(support_profile_path):
     server = FakeRealtimeServer(dialect="ga", script_function_call=True)
     await server.start()
     provider = FakeTokenProvider()
     bridge, emitted = _bridge(
-        profile_path,
+        support_profile_path,
         RealtimeApiSettings(endpoint=server.url),
         provider,
     )

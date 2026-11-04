@@ -9,8 +9,8 @@ from voiceagent_core.tools import ToolRegistry
 
 
 @pytest.mark.asyncio
-async def test_load_profile_and_call_configured_tools(profile_path):
-    profile = load_profile(profile_path)
+async def test_load_profile_and_call_configured_tools(support_profile_path):
+    profile = load_profile(support_profile_path)
     registry = ToolRegistry.from_profile(profile)
 
     definitions = registry.definitions()

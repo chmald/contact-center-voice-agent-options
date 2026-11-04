@@ -25,6 +25,11 @@ def profile_path(repo_root: Path) -> Path:
     return repo_root / "config" / "agent-profile.json"
 
 
+@pytest.fixture
+def support_profile_path(repo_root: Path) -> Path:
+    return repo_root / "config" / "support-agent-profile.json"
+
+
 class DummyBridge(RealtimeStyleBridge):
     api_name = "dummy"
     upstream_url = ""

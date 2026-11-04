@@ -148,7 +148,7 @@ def test_settings_require_endpoint_and_project(monkeypatch):
         VoiceAgentSettings(endpoint="https://d", project_name="p", turn_detection="semantic_vad")
 
 
-async def test_agent_function_call_is_answered_by_shared_rag_tool(profile_path, monkeypatch):
+async def test_agent_function_call_is_answered_by_shared_rag_tool(support_profile_path, monkeypatch):
     monkeypatch.delenv("AZURE_SEARCH_ENDPOINT", raising=False)
     server = FakeRealtimeServer(
         dialect="beta",
@@ -158,7 +158,7 @@ async def test_agent_function_call_is_answered_by_shared_rag_tool(profile_path, 
     )
     await server.start()
     try:
-        bridge, emitted = _bridge(profile_path, VoiceAgentSettings(endpoint=server.url, project_name="voice-agents"))
+        bridge, emitted = _bridge(support_profile_path, VoiceAgentSettings(endpoint=server.url, project_name="voice-agents"))
         await bridge.connect()
         run = __import__("asyncio").create_task(bridge.run())
         await bridge.send_text("When is the service desk open?")

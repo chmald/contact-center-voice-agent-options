@@ -72,9 +72,9 @@ async def test_audio_transcript_speech_and_metrics_relay(profile_path, dummy_bri
 
 
 @pytest.mark.asyncio
-async def test_tool_round_trip_and_function_call_output_shape(profile_path, dummy_bridge_class):
+async def test_tool_round_trip_and_function_call_output_shape(support_profile_path, dummy_bridge_class):
     server = FakeRealtimeServer(dialect="ga", script_function_call=True)
-    bridge, task, emitted = await _start_bridge(profile_path, dummy_bridge_class, server)
+    bridge, task, emitted = await _start_bridge(support_profile_path, dummy_bridge_class, server)
     try:
         await bridge.send_text("check request")
         await wait_until(lambda: any(message["type"] == "tool_call" for message in emitted))

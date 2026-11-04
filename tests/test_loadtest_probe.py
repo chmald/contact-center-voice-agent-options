@@ -12,7 +12,7 @@ from voiceagent_core.settings import CommonSettings
 
 
 @pytest.mark.asyncio
-async def test_probe_end_to_end_with_greeting_and_admission_control(repo_root, profile_path, dummy_bridge_class):
+async def test_probe_end_to_end_with_greeting_and_admission_control(repo_root, support_profile_path, dummy_bridge_class):
     """Real uvicorn app + fake upstream: greeting is drained, turns are measured,
     and the session over MAX_CONCURRENT_SESSIONS is reported as busy."""
 
@@ -20,7 +20,7 @@ async def test_probe_end_to_end_with_greeting_and_admission_control(repo_root, p
     await fake.start()
     dummy_bridge_class.upstream_url = fake.url
     settings = CommonSettings(
-        agent_profile_path=profile_path,
+        agent_profile_path=support_profile_path,
         max_concurrent_sessions=2,
         static_dir=repo_root / "shared" / "static",
     )

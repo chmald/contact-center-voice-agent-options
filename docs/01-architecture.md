@@ -80,6 +80,7 @@ Reference architecture for the Voice Live API vs. GPT Realtime API vs. Foundry v
 | User interaction | `shared\static\index.html`, `app.js`, `audio-worklet.js`, `styles.css` | Browser UI, microphone capture, 24 kHz PCM16 chunks, gapless playback, barge-in playback flush, text turns, transcript, tool and metrics panes. |
 | Phone adapters (optional) | `shared\voiceagent_core\telephony\` — ACS, Twilio, Asterisk | Authenticate channel traffic, convert audio as needed, handle playback flush and channel-specific busy behavior, and share that app's admission cap. |
 | App bridge | `shared\voiceagent_core\server.py`, `bridge.py`, `metrics.py`, `tools.py`, API-specific bridge files | Runs in each app; opens upstream WebSocket, applies session config for the two API examples (agent mode uses stored config), executes tools, logs metrics, gates concurrency. |
+| Default weather tool | `weather.py`, `config\agent-profile.json` | `get_weather` resolves a U.S. ZIP with Zippopotam.us, then uses keyless NWS point/station/observation/forecast endpoints; outbound HTTPS from each app, no new Azure resource or weather credential. |
 | Knowledge tools | `rag.py`, `config\knowledge-base.json`, `config\sample-data.json` | `search_knowledge_base` uses Search or 40 local articles; `record_lookup` reads 30 local records separately. |
 | Platform | Per-app Container Apps, ACR Basic, Log Analytics, user-assigned managed identity; Foundry, separate Search, optional ACS | Hosts each bridge and its logs/images/identity; shared mode reuses Foundry/Search/ACS resources, not the app processes. |
 | Model/API | Voice Live managed model, Realtime model deployment, or Foundry voice agent | Performs realtime speech/text generation, turn detection, function calling, and token usage reporting. |
@@ -267,7 +268,7 @@ Newer stable resource-provider versions exist, but the repo pins versions that c
 
 ## Adapting this pattern to another domain
 
-The app is domain-neutral by design. The fictional **Contoso service desk** files demonstrate the mechanism; they are not an architectural constraint.
+The app is domain-neutral by design. The default profile is a **ZIP-code weather assistant**. The fictional **Contoso service desk** remains an optional profile at `config\support-agent-profile.json`; its records and RAG tools are not used by the default weather profile. Existing diagrams retain the optional Search/record path; weather instead uses outbound HTTPS from the same tool-execution layer. See [weather walkthrough, trust boundary, and provider terms](../README.md#weather-demo).
 
 ### Change only these config files for normal retargeting
 
@@ -277,8 +278,8 @@ The app is domain-neutral by design. The fictional **Contoso service desk** file
 | `config\agent-profile.json` `instructions` | System instructions sent in `session.update` for Voice Live/Realtime and stored on a Foundry voice agent version at agent-creation time. | Keep speech concise, tool-grounded, and domain appropriate. Do not include secrets or customer-specific facts. |
 | `config\agent-profile.json` `greeting` | Optional first spoken response after session setup (Voice Live/Realtime: bridge `response.create`; voice agent: stored as the agent's template greeting). | Make it short enough for a voice demo. |
 | `config\agent-profile.json` `tools[]` | Tool identity and schemas advertised to the model; for the voice agent, re-run `azd hooks run postprovision` after edits to publish a new agent version. | Tool `name`, `description`, and `parameters` are the highest-impact domain settings. The model decides whether to call a tool from these fields. |
-| `config\agent-profile.json` `tools[].handler` | Which registered Python handler executes the tool. | Use `record_lookup` or `current_time` unless the domain genuinely needs a new behavior. |
-| `config\agent-profile.json` `tools[].handler_config` | Handler-specific mapping such as data file, collection, key field, and argument name. | Point at the new sample data and key fields. |
+| `config\agent-profile.json` `tools[].handler` | Which registered Python handler executes the tool. | Available handlers include `weather_lookup`, `record_lookup`, `knowledge_search`, and `current_time`. |
+| `config\agent-profile.json` `tools[].handler_config` | Handler-specific mapping or weather units, timeout, and identification. | Weather accepts `temperature_unit`, `wind_speed_unit`, `timeout_seconds`, and `user_agent`; see [configuration reference](./09-environment-variables.md#weather-tool-configuration). Record handlers point at the sample data and key fields. |
 | `config\agent-profile.json` `conversation.max_history_items` | Optional history cap; when set, the bridge deletes oldest upstream items. | Use when longer calls grow TPM too quickly. Leave `null` for default off. |
 | `config\sample-data.json` | Example records used by `record_lookup`. | Replace with fictional or approved demo data only. Keep structure aligned with `handler_config`. |
 
@@ -329,4 +330,4 @@ Keep the extension generic:
 
 ---
 
-*Last updated: 2026-10-02*
+*Last updated: 2026-11-04*

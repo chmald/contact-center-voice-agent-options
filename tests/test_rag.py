@@ -20,8 +20,8 @@ async def _reset_rag(monkeypatch):
     await rag.close()
 
 
-async def test_local_knowledge_search_ranks_and_truncates(profile_path):
-    registry = ToolRegistry.from_profile(load_profile(profile_path))
+async def test_local_knowledge_search_ranks_and_truncates(support_profile_path):
+    registry = ToolRegistry.from_profile(load_profile(support_profile_path))
 
     result = await registry.call("search_knowledge_base", json.dumps({"query": "How do I reset my password?"}))
     assert result["backend"] == "local"
@@ -37,7 +37,7 @@ async def test_local_knowledge_search_ranks_and_truncates(profile_path):
     assert rag.describe_backend() == "local"
 
 
-async def test_azure_ai_search_backend_sends_semantic_query(profile_path, monkeypatch):
+async def test_azure_ai_search_backend_sends_semantic_query(support_profile_path, monkeypatch):
     captured: dict = {}
 
     async def handler(request: web.Request) -> web.Response:
@@ -62,7 +62,7 @@ async def test_azure_ai_search_backend_sends_semantic_query(profile_path, monkey
         monkeypatch.setenv("AZURE_SEARCH_INDEX", "knowledge")
         monkeypatch.setenv("AZURE_SEARCH_SEMANTIC_CONFIG", "default")
         monkeypatch.setenv("AZURE_SEARCH_API_KEY", "local-test-only")
-        registry = ToolRegistry.from_profile(load_profile(profile_path))
+        registry = ToolRegistry.from_profile(load_profile(support_profile_path))
 
         result = await registry.call("search_knowledge_base", json.dumps({"query": "support hours"}))
     finally:
@@ -80,7 +80,7 @@ async def test_azure_ai_search_backend_sends_semantic_query(profile_path, monkey
     assert captured["body"]["select"] == "title,content,source"
 
 
-async def test_azure_ai_search_errors_become_tool_errors(profile_path, monkeypatch):
+async def test_azure_ai_search_errors_become_tool_errors(support_profile_path, monkeypatch):
     async def handler(request: web.Request) -> web.Response:
         return web.json_response({"error": {"message": "Forbidden"}}, status=403)
 
@@ -92,7 +92,7 @@ async def test_azure_ai_search_errors_become_tool_errors(profile_path, monkeypat
         monkeypatch.setenv("AZURE_SEARCH_ENDPOINT", str(server.make_url("")).rstrip("/"))
         monkeypatch.setenv("AZURE_SEARCH_INDEX", "knowledge")
         monkeypatch.setenv("AZURE_SEARCH_API_KEY", "local-test-only")
-        registry = ToolRegistry.from_profile(load_profile(profile_path))
+        registry = ToolRegistry.from_profile(load_profile(support_profile_path))
         result = await registry.call("search_knowledge_base", json.dumps({"query": "vpn"}))
     finally:
         await rag.close()

@@ -49,7 +49,7 @@ class _LoopThread:
         self.thread.join(timeout=5)
 
 
-def test_twilio_call_reaches_realtime_bridge_and_grounds_answer_with_rag(repo_root, profile_path, monkeypatch):
+def test_twilio_call_reaches_realtime_bridge_and_grounds_answer_with_rag(repo_root, support_profile_path, monkeypatch):
     monkeypatch.delenv("AZURE_SEARCH_ENDPOINT", raising=False)
     monkeypatch.delenv("AZURE_SEARCH_INDEX", raising=False)
     fake = FakeRealtimeServer(
@@ -71,7 +71,7 @@ def test_twilio_call_reaches_realtime_bridge_and_grounds_answer_with_rag(repo_ro
 
             app = create_app(
                 factory,
-                CommonSettings(agent_profile_path=profile_path, static_dir=repo_root / "shared" / "static"),
+                CommonSettings(agent_profile_path=support_profile_path, static_dir=repo_root / "shared" / "static"),
                 TelephonySettings(
                     providers=frozenset({"twilio"}),
                     webhook_secret=SECRET,

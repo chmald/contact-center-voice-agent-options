@@ -4,6 +4,26 @@ Change history for the reusable demo pattern. Entries are newest-first.
 
 ---
 
+## [Unreleased] - 2026-11-04
+
+### Added
+
+- Default ZIP-code weather assistant shared by all three voice options and browser/ACS/Twilio/Asterisk channels. `get_weather` resolves five-digit U.S. ZIPs with Zippopotam.us, then retrieves National Weather Service station observations and named day/night forecasts through tomorrow, with local dates, explicit units, and provider attribution.
+- Fully keyless weather access, including commercial demonstrations under NWS terms. Uses a public identifying `User-Agent`, not an API key, account, or search subscription. Replaces the initially selected Open-Meteo provider and removes its paid-key branch entirely.
+- Bounded total timeout, leading-zero handling, unknown-ZIP errors, unit conversion, missing-reading checks, explicit stale-observation notices, and provider failures. Null readings remain unknown; overnight forecast periods retain their names/timestamps rather than being mislabelled as the next day's low.
+- Original synthetic support scenario retained in `config\support-agent-profile.json`; existing records, knowledge files, and handlers are unchanged.
+- Weather regression coverage for provider contracts/errors, configuration, keyless request headers, missing/stale readings, and function-call round trips through all three bridges. Default load-probe prompts use current time rather than making public weather requests.
+
+### Verification and source contracts
+
+- Verified [NWS API contracts and User-Agent requirements](https://www.weather.gov/documentation/services-web-api) and [public-domain/lawful-use terms](https://www.weather.gov/disclaimer). No weather-provider key is required. Do not imply government endorsement or present generated summaries as official government statements. NWS rate limits are unpublished; availability is best-effort.
+- Verified live ZIP resolution and actual keyless NWS tool results for `02108` and `90210`, plus the `00000` not-found path, on 2026-11-04. Boston's station description and feels-like values were not reported and remained `null`. [Zippopotam.us](https://www.zippopotam.us/) coverage is best-effort; some territory/special ZIPs are absent.
+- Local regression: **165 passed, 1 skipped** (optional private forbidden-terms list not configured); strict documentation lint reports zero errors/warnings. Includes keyless weather contracts, missing/stale readings, overnight/evening periods, weather function round trips through all three bridges, and a Twilio media-stream session with local upstream/weather fakes.
+- Existing function execution remains client-side in the shared bridge: [Voice Live](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/voice-live) and [Realtime tools](https://learn.microsoft.com/en-us/azure/ai-services/openai/how-to/realtime-audio-websockets). Foundry definitions still come from the shared profile; no session-tool override is added in agent mode.
+- No Azure resources, deployed agent versions, or phone routes were modified. Azure voice sessions and real phone calls with the new weather profile have not been live-tested. Existing architecture diagrams retain the optional support/RAG infrastructure; weather calls the two public providers from the same tool layer.
+
+---
+
 ## [Unreleased] - 2026-10-08
 
 ### Added

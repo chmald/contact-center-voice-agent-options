@@ -606,8 +606,8 @@ In the browser:
 1. Select **Start**.
 2. Allow microphone access.
 3. Speak a short request and confirm audio returns.
-4. Type `What's the status of request SR-1001?` and send it.
-5. Confirm the **Tools** panel shows `lookup_request_status` and the result contains the fictional Contoso service desk record.
+4. Type `What's the weather in 02108?` and send it.
+5. Confirm the **Tools** panel shows `get_weather`, latest station readings and named NWS forecasts for Boston, Massachusetts. There is no weather-provider key to configure; check [provider terms](../README.md#weather-demo) and missing/stale readings before public use. The optional support scenario lives in `config\support-agent-profile.json`.
 6. Confirm the **Metrics** panel updates Last TTFA, Last response, token counts, session turns, total tokens, tokens per minute, and p50/p90 TTFA.
 
 ### Phase 5 validation
@@ -620,7 +620,7 @@ In the browser:
 - [ ] `/api/info` reports the Foundry voice agent example.
 - [ ] Browser microphone prompt appears and is accepted.
 - [ ] Spoken turn returns audio.
-- [ ] Typed SR-1001 turn exercises `lookup_request_status`.
+- [ ] Typed ZIP-code turn exercises `get_weather`; `00000` reports no matching ZIP without inventing weather.
 - [ ] Metrics panel updates after at least one complete turn.
 
 ---
@@ -795,4 +795,4 @@ az cognitiveservices account purge --name <account-name> --resource-group <delet
 
 ---
 
-*Last updated: 2026-10-02*
+*Last updated: 2026-11-04*

@@ -134,9 +134,26 @@ Written by `scripts\use-shared-platform.ps1` from the `platform\` outputs. Empty
 |---|---|---|---|
 | `MAX_CONCURRENT_SESSIONS` | deploy + runtime | `20` | Admission cap per replica, shared by browser and phone sessions. Set to what the API's limit can hold. |
 | `LOG_LEVEL` | runtime | `INFO` | `DEBUG` also logs transcripts (PII). |
-| `AGENT_PROFILE_PATH` | runtime | `/app/config/agent-profile.json` | Domain profile (instructions, tools). |
+| `AGENT_PROFILE_PATH` | runtime | `/app/config/agent-profile.json` | Default weather profile (instructions, tools). Set `/app/config/support-agent-profile.json` for the optional synthetic support scenario; publish a matching Foundry agent version. |
 | `STATIC_DIR` | runtime | `/app/static` | Browser UI. |
 | `SERVICE_WEB_RESOURCE_EXISTS` | deploy | set by azd | Reuse the deployed image on re-provision. |
+
+## Weather tool configuration
+
+> [!IMPORTANT]
+> These settings apply to `get_weather` in the default profile on every channel and upstream option. The weather tool makes outbound HTTPS calls to Zippopotam.us and the National Weather Service; it needs **no weather-provider key or account**, and does not use Azure AI Search or an authenticated web-search service. See the [walkthrough and provider terms](../README.md#weather-demo).
+
+| Setting | Location | Default | Effect |
+|---|---|---|---|
+| `temperature_unit` | Weather tool's `handler_config` in `config\agent-profile.json` | `fahrenheit` | `fahrenheit` or `celsius`; returned explicitly with each result. |
+| `wind_speed_unit` | Same config block | `mph` | `mph`, `kmh`, `ms`, or `kn`. |
+| `timeout_seconds` | Same config block | `15` | Total deadline across ZIP resolution, NWS point metadata, forecast, station discovery, and latest observation; greater than zero, at most 30 seconds. No automatic retries or synthetic fallback. |
+| `user_agent` | Same config block | `zip-weather-demo (https://github.com/chmald/contact-center-voice-agent-options)` | Printable ASCII identification sent on provider requests. NWS requires this header; customize with your app/project website or contact. It is not a credential. |
+| `zip_code` | Function argument, not deployment config | required | Five ASCII digits as text; surrounding whitespace trimmed, leading zeros retained. |
+
+There is **no weather runtime secret** to create, no key to pass through Bicep/azd, and no search subscription to configure. The former Open-Meteo key is no longer read. Existing Azure voice and phone-channel credentials are unchanged. NWS supplies nullable station measurements and named forecast intervals; results keep those distinctions and flag observations older than three hours rather than silently reporting old/missing data as current.
+
+Profile edits require a new app image for deployed instances. Foundry agent mode additionally requires a new agent version from the same profile and an updated/unset `VOICE_AGENT_VERSION` pin. The API examples read the local profile at process startup; the Foundry agent owns its tool declarations and prompt.
 
 ## <img src="./assets/icons/ai-search.svg" width="28" alt=""/> RAG (knowledge search)
 
@@ -191,5 +208,5 @@ Minimum length is 16 characters; avoid `;` in Asterisk `.conf` values (it starts
 
 **Next:** [10 Knowledge base](./10-knowledge-base.md)
 
-*Last updated: 2026-10-02*
+*Last updated: 2026-11-04*
 

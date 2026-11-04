@@ -43,7 +43,31 @@ Reusable, generic Microsoft demo repo for comparing **three ways to build a cont
 
 All three reuse the same browser client, WebSocket bridge core, agent profile, RAG tool, phone adapters (ACS, Twilio, and Asterisk), and load probe; the only intentional difference is the upstream. They run as **three separate app instances**, not one shared bridge service. Defaults: `gpt-realtime-mini` (Voice Live), `gpt-realtime-2.1-mini` (Realtime), `gpt-realtime-2.1-mini` (voice agent).
 
-> **Generic on purpose.** The shipped sample domain is the fictional **Contoso service desk**. Retargeting the demo is a config change in `config\agent-profile.json` and `config\sample-data.json`, not a code fork. See [Adapting this pattern to another domain](./docs/01-architecture.md#adapting-this-pattern-to-another-domain).
+> **Default scenario: call for the weather.** The assistant asks for a five-digit U.S. ZIP code and retrieves live current conditions plus today's and tomorrow's forecast. All three options use the same `get_weather` tool on browser and phone channels. The previous synthetic service desk remains available in `config\support-agent-profile.json`. See [Weather demo](#weather-demo) and [Adapting this pattern to another domain](./docs/01-architecture.md#adapting-this-pattern-to-another-domain).
+
+## Weather demo
+
+| Step | Caller says or does | Expected behavior |
+|---|---|---|
+| 1 | Call your configured ACS/Twilio number or Asterisk extension, or click **Start** in a browser | "What five-digit U.S. ZIP code would you like the weather for?" |
+| 2 | "Zero two one zero eight" | `get_weather` receives `"02108"`; assistant names Boston, Massachusetts, reads the latest reported station temperature, then the next forecast period. |
+| 3 | "What about tomorrow? Will it rain?" | Fresh lookup, tomorrow's forecast and precipitation probability, using the location's timezone. |
+| 4 | "Now check 90210" | New lookup for Beverly Hills, California; no ticket IDs or synthetic weather. |
+| 5 | "00000", an incomplete ZIP, or an unavailable provider | Ask for another ZIP or report unavailability; never fabricate readings. |
+| Recommendation | Use one browser or phone session for weather validation | Keep capacity sweeps on the time-only prompts in `loadtest\prompts.example.json` to avoid loading public weather services. |
+
+Weather is retrieved server-side **without a weather API key or search account**: [Zippopotam.us](https://www.zippopotam.us/) resolves the ZIP to an approximate place, then the [National Weather Service API](https://www.weather.gov/documentation/services-web-api) returns a nearby station's latest observation and named day/night forecast periods through tomorrow. Defaults are Fahrenheit and mph; units, an identifying `User-Agent`, and the total 15-second lookup timeout are in the weather tool's `handler_config`. ZIPs are strings so leading zeros survive. Only the ZIP/coordinates go to these providers, not caller audio or transcripts. Coverage is U.S.-only and best-effort; some territories and special-purpose ZIPs may be absent.
+
+> [!IMPORTANT]
+> **Provider terms:** NWS currently requires an identifying `User-Agent`, **not a secret or API key**. A usable project identifier is supplied by default; customize it for your deployment. NWS information is [public domain and may be used for any lawful purpose](https://www.weather.gov/disclaimer), including commercial demonstrations. Do not imply government endorsement or present generated summaries as official government statements. The browser and spoken reports identify NWS as the source. Rate limits and outages still apply; do not capacity-test either public provider. Azure voice services and telephony retain their normal authentication and charges.
+
+> [!NOTE]
+> **Observations are not forecasts.** Some station fields are not reported and remain `null`, never zero. Observations over three hours old carry a stale flag and notice. Forecasts retain their names and start/end times: an overnight low belongs to "Tonight", not automatically to tomorrow; after the daytime period ends, today's high may no longer be supplied. The agent must state what is available rather than invent a missing reading.
+
+> [!NOTE]
+> **Updating existing deployments:** redeploy the app image for **each** example to include the new handler/profile. For the Foundry voice-agent option, also publish a new agent version from this profile using the existing postprovision hook, and update any `VOICE_AGENT_VERSION` pin to match. Verify your intended tenant/subscription first using the [deployment guide](./docs/03-deployment.md); no deployment or phone-routing change is performed by editing these files. Real call validation is still required. Weather reports are not official observations, severe-weather alerts, or an emergency service.
+
+**Keep the support scenario:** set the runtime `AGENT_PROFILE_PATH` to `/app/config/support-agent-profile.json` and publish the Foundry agent from that same profile (`--profile config\support-agent-profile.json`). For local use, select that path in your Python/uvicorn process; `scripts\run-local.ps1` deliberately selects the default weather profile. [Knowledge-base instructions](./docs/10-knowledge-base.md) apply to the alternate support profile, not to weather.
 
 ---
 
@@ -96,12 +120,12 @@ All three reuse the same browser client, WebSocket bridge core, agent profile, R
 | **Wire protocol** | `wss://…/voice-live/realtime?api-version=2026-07-15&model=…` | `wss://…/openai/v1/realtime?model=<deployment>` | `wss://…/api/projects/<project>/agents/<agent>/endpoint/protocols/voice?api-version=2025-11-15-preview` + `Foundry-Features: VoiceAgents=V1Preview` |
 | **Auth** | Entra ID (key locally) | Entra ID (key locally) | **Entra ID only** |
 | **Audio pipeline** | Azure semantic VAD, deep noise suppression, echo cancellation, built-in transcription | Semantic/server VAD, near/far-field noise reduction, transcription needs its own deployment | Same as Voice Live |
-| **Tools / RAG in this demo** | Shared `search_knowledge_base` + record lookup, run by the bridge | Same | Same functions declared on the agent, run by the bridge |
+| **Tools / RAG in this demo** | Default: `get_weather` + current time. Optional support profile: `search_knowledge_base` + record lookup. Run by the bridge. | Same | Same functions declared on the agent, run by the bridge |
 | **Phone calls in this demo** | ACS number / Direct Routing, Twilio number or SIP Domain, or Asterisk over WSS (`chan_websocket`) via the shared bridge | Same | Same (Foundry's native Twilio/Teams phone binding exists but is not used, so all three stay aligned) |
 | **Platform extras** | Avatar, BYOM, interim responses | WebRTC client secrets, direct SIP (eastus2/swedencentral), GA schema | Foundry portal, stored transcripts + audio, voice traces, rubric evaluations, agent versioning, native Twilio/Teams Phone, transfer to human |
 | **Choose it when** | You want managed capacity and Azure audio features now, in production | You need direct control of the deployed model and already have quota | You want the agent to be a governed Foundry asset (versions, evaluation, observability) and can accept preview |
 
-**Knowledge base:** all three use the same **40 synthetic service-desk articles** through `search_knowledge_base`, backed by Azure AI Search or local `config\knowledge-base.json`. The **30 request records** remain in local `config\sample-data.json`, read by the separate `record_lookup` handler — they are not in the Search index. See [10 — Knowledge base](./docs/10-knowledge-base.md).
+**Optional support knowledge base:** the alternate support profile uses the same **40 synthetic service-desk articles** through `search_knowledge_base`, backed by Azure AI Search or local `config\knowledge-base.json`. The **30 request records** remain in local `config\sample-data.json`, read by `record_lookup` rather than Search. The default weather profile does not use either dataset. The existing deploy-all wrapper still provisions/loads Search for the comparison; this update does not remove existing infrastructure. See [10 — Knowledge base](./docs/10-knowledge-base.md).
 
 Deeper material: [06 — Voice Live vs Realtime one-pager](./docs/06-comparison-one-pager.md) · [07 — Telephony, RAG, shared endpoint, and quota](./docs/07-telephony-and-shared-endpoint.md) · [09 — Environment variables](./docs/09-environment-variables.md).
 
@@ -310,6 +334,7 @@ All narrative documentation lives under `docs\`. The repo root holds only this R
 | `platform\` | Infra-only azd project: one Foundry resource + realtime deployment + project, separate AI Search, optional ACS. |
 | `shared\voiceagent_core\telephony\` | ACS Call Automation, Twilio Media Streams, and Asterisk `chan_websocket` adapters, audio conversion, channel security. |
 | `shared\voiceagent_core\rag.py` | `knowledge_search` tool handler (Azure AI Search or local JSON). |
+| `shared\voiceagent_core\weather.py` | Live ZIP resolution and weather lookup, shared by every voice option and channel. |
 | `config\knowledge-base.json` | Sample knowledge documents for the RAG tool and index loader. |
 | `scripts\demo.ps1` | Shared deploy-all (`Up`), phone routing/config handoff (`Phones`), and owned four-resource-group teardown (`Down`); offline `-WhatIf`. |
 | `scripts\enable-telephony.ps1` | Turn on phone channels (Asterisk, Twilio, ACS) for an example, generate their secrets, and write ready-to-copy Asterisk config after deploy. |
@@ -320,7 +345,8 @@ All narrative documentation lives under `docs\`. The repo root holds only this R
 | [`docs\assets\comparison-one-pager.html`](./docs/assets/comparison-one-pager.html) | Browser-renderable comparison asset. |
 | [`docs\assets\comparison-one-pager.pdf`](./docs/assets/comparison-one-pager.pdf) | One-page HTML export. Regenerate with `pwsh scripts\export-comparison.ps1` (Microsoft Edge); print-copy links are disabled to avoid embedding local paths. |
 | `config\agent-profile.json` | Domain retargeting surface: assistant name, instructions, greeting, tools, handlers, and conversation settings. |
-| `config\sample-data.json` | Example-domain data for the shipped record-lookup tool. |
+| `config\support-agent-profile.json` | Optional original synthetic service-desk profile; select the same profile for the bridge and Foundry agent version. |
+| `config\sample-data.json` | Example-domain data for the optional support profile's record-lookup tool. |
 | `demo-ids.template.json` | Committed deployment-ID reference template; copy to `demo-ids.local.json` for populated local notes. |
 | `loadtest\concurrency_probe.py` | Text-turn WebSocket concurrency probe used for 1, 4, 10, and 20 session sweeps. |
 
@@ -400,4 +426,4 @@ The release history for this and later changes is in [CHANGELOG.md](CHANGELOG.md
 
 ---
 
-*Last updated: 2026-10-08*
+*Last updated: 2026-11-04*
