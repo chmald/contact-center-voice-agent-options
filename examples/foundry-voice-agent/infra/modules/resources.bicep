@@ -10,12 +10,9 @@ param principalId string
 ])
 param principalType string
 
-@allowed([
-  'gpt-realtime-2.1-mini'
-  'gpt-realtime-mini'
-  'gpt-realtime'
-])
 param voiceAgentModel string
+param voiceAgentModelType string
+param voiceAgentVersion string
 
 param voiceAgentVoice string
 param voiceAgentName string
@@ -231,16 +228,12 @@ var baseEnv = [
     value: voiceAgentName
   }
   {
-    name: 'VOICE_AGENT_ROUTE'
-    value: 'project'
+    name: 'VOICE_AGENT_VERSION'
+    value: voiceAgentVersion
   }
   {
-    name: 'VOICE_AGENT_PROJECT_API_VERSION'
-    value: '2025-11-15-preview'
-  }
-  {
-    name: 'VOICE_AGENT_API_VERSION'
-    value: '2026-07-15'
+    name: 'VOICE_AGENT_MODEL_TYPE'
+    value: voiceAgentModelType
   }
   {
     name: 'VOICE_AGENT_MODEL'

@@ -25,6 +25,25 @@
 
       <p id="status" role="status">Idle</p>
 
+      <details class="comparison" open>
+        <summary>Compare the three voice paths</summary>
+        <ul class="options">
+          <li data-voice-api="Realtime API">
+            <strong>Azure OpenAI Realtime</strong> <span class="active-option" hidden>This app</span>
+            <p>Keep your deployed model, quota and session logic. Choose this when direct model control matters.</p>
+          </li>
+          <li data-voice-api="Voice Live API">
+            <strong>Voice Live API</strong> <span class="active-option" hidden>This app</span>
+            <p>Switch the bridge to Voice Live for Azure speech features and a managed model. Your app still owns the prompt and tools.</p>
+          </li>
+          <li data-voice-api="Foundry Voice Agent">
+            <strong>Foundry voice agent</strong> <span class="active-option" hidden>This app</span>
+            <p>Move the prompt, greeting and audio defaults into a versioned agent. Use a managed model or a compatible deployment.</p>
+          </li>
+        </ul>
+        <p>Open each app in its own tab. Try the same spoken prompt, interrupt the reply, then compare the tool result and time to first audio.</p>
+      </details>
+
       <section class="grid">
         <article>
           <h2>Transcript</h2>

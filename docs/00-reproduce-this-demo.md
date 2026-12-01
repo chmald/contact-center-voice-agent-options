@@ -15,7 +15,7 @@
   <img src="./assets/badges/azd-up.svg" alt="azd up">
   <img src="./assets/badges/default.svg" alt="Shared path is the default">
   <img src="./assets/badges/optional.svg" alt="Phone channels are optional">
-  <img src="./assets/badges/public-preview.svg" alt="Foundry voice agent: Public preview">
+  <img src="./assets/badges/static-only.svg" alt="Foundry project v1 route checked locally">
 </p>
 
 Recommended path: deploy **one shared Foundry resource and three app instances**, with a Search-backed knowledge base and optional ACS, Twilio, and Asterisk phone channels, from a clean clone. Use `scripts\demo.ps1` for deployment and teardown; the per-example standalone procedure remains an explicit alternative below.
@@ -43,7 +43,7 @@ Recommended path: deploy **one shared Foundry resource and three app instances**
 
 **Diagram scope: the recommended shared deployment.** `platform\` owns one Foundry resource, a realtime model deployment, a voice-agent project, separate Azure AI Search, and ACS only when selected. Three Container Apps keep their own ACR, Log Analytics, managed identity, and admission counter. Shared means one Foundry resource with **distinct API hosts/routes**, not one WebSocket URL or one quota pool. Voice Live and the voice agent share Voice Live limits; Realtime uses deployment quota.
 
-Use `centralus`, `eastus2`, or `swedencentral` for the cleanest same-region comparison; re-check that the region supports both Agent Service voice agents and Voice Live before using the preview voice-agent example.
+Use `centralus`, `eastus2`, or `swedencentral` as same-region candidates; re-check that the region supports the chosen voice agent, model, voice and channel before deploying. Already on Realtime? Start with [the migration playbook](./11-migrate-from-realtime.md).
 
 The wrapper always loads **40 articles** into the platform's Search index. The **30 request records** remain local for `record_lookup`. **Do not deploy `knowledge\` separately in shared mode.** For independent Foundry resources, use the standalone Parts A–D2 instead of the shared steps below.
 
@@ -143,7 +143,7 @@ Choose only the phone providers you need; omitting `-Telephony` enables none. `-
 |---|---|---|
 | <img src="./assets/icons/speech.svg" width="20" alt="Voice Live"> | B | Voice Live example with its own Foundry resource |
 | <img src="./assets/icons/azure-openai.svg" width="20" alt="Realtime"> | C | Realtime example with its own Foundry resource and model deployment |
-| <img src="./assets/icons/foundry-agent-service.svg" width="20" alt="Voice agent"> | D | Foundry voice agent example (<img src="./assets/badges/public-preview.svg" alt="Public preview">) |
+| <img src="./assets/icons/foundry-agent-service.svg" width="20" alt="Voice agent"> | D | Foundry voice agent example (<img src="./assets/badges/ga.svg" alt="GA"> core project `v1` route) |
 
 These steps create separate Foundry resources. **Do not run them after shared deploy-all.** Install the local dependencies from S1 first; use fresh standalone environment names.
 
@@ -242,7 +242,7 @@ The default model is `gpt-realtime-2.1-mini` version `2026-07-07`, deployment na
 
 ---
 
-## Part D — Deploy the Foundry voice agent example (standalone, preview)
+## Part D — Deploy the Foundry voice agent example (standalone)
 
 ```powershell
 cd <repo-root>\examples\foundry-voice-agent
@@ -435,4 +435,4 @@ Only add `--purge` if you deliberately want irreversible purge behavior. Check s
 
 ---
 
-*Last updated: 2026-11-04*
+*Last updated: 2026-12-01*

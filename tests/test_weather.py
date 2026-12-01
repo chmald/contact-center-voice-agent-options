@@ -268,7 +268,7 @@ async def test_weather_function_round_trip_on_all_three_bridges(profile_path, we
     from tests.test_voice_live_example import VoiceLiveSettings, _bridge as voice_live_bridge
 
     server = FakeRealtimeServer(
-        dialect="ga" if api == "realtime" else "beta",
+        dialect="beta" if api == "voice_live" else "ga",
         script_function_call=True,
         function_name="get_weather",
         function_arguments={"zip_code": "02108"},

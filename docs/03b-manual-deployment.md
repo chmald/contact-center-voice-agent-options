@@ -354,10 +354,10 @@ Use this command when `$Example = "foundry-voice-agent"`:
 $VoiceAgentModel = "gpt-realtime-2.1-mini"
 $VoiceAgentVoice = "en-US-Ava:DragonHDLatestNeural"
 
-az containerapp create --name $WebName --resource-group $Rg --environment $CaeName --image $Image --registry-server $AcrLoginServer --registry-identity $IdentityId --user-assigned $IdentityId --ingress external --target-port 8000 --transport auto --cpu 1.0 --memory 2.0Gi --min-replicas 1 --max-replicas 1 --env-vars "VOICE_AGENT_ENDPOINT=https://$FoundryName.services.ai.azure.com" "VOICE_AGENT_PROJECT=$VoiceAgentProjectName" "VOICE_AGENT_NAME=$VoiceAgentName" "VOICE_AGENT_API_VERSION=2026-07-15" "VOICE_AGENT_MODEL=$VoiceAgentModel" "VOICE_AGENT_VOICE=$VoiceAgentVoice" "AZURE_CLIENT_ID=$IdentityClientId" "MAX_CONCURRENT_SESSIONS=$MaxConcurrentSessions" "LOG_LEVEL=INFO"
+az containerapp create --name $WebName --resource-group $Rg --environment $CaeName --image $Image --registry-server $AcrLoginServer --registry-identity $IdentityId --user-assigned $IdentityId --ingress external --target-port 8000 --transport auto --cpu 1.0 --memory 2.0Gi --min-replicas 1 --max-replicas 1 --env-vars "VOICE_AGENT_ENDPOINT=https://$FoundryName.services.ai.azure.com" "VOICE_AGENT_PROJECT=$VoiceAgentProjectName" "VOICE_AGENT_NAME=$VoiceAgentName" "VOICE_AGENT_MODEL=$VoiceAgentModel" "VOICE_AGENT_MODEL_TYPE=managed" "VOICE_AGENT_VOICE=$VoiceAgentVoice" "AZURE_CLIENT_ID=$IdentityClientId" "MAX_CONCURRENT_SESSIONS=$MaxConcurrentSessions" "LOG_LEVEL=INFO"
 ```
 
-Agent mode rejects key authentication; do not set an API key. If `config\agent-profile.json` changes, re-run `scripts\create-voice-agent.py` to publish a new agent version.
+The project `v1` route uses Entra ID only. If `config\agent-profile.json` changes, rerun `scripts\create-voice-agent.py` to publish a new version. For existing deployments and version pinning, see [Foundry migration](./11-migrate-from-realtime.md#3-move-to-a-foundry-voice-agent).
 
 **Portal equivalent:** Container Apps → Create → Container App name `$WebName` → Environment `$CaeName` → Image `$AcrLoginServer/web:latest` → Registry auth with managed identity `$IdentityName` → Ingress **Enabled**, external, target port `8000` → identity **User assigned** `$IdentityName` → env vars exactly as listed above → CPU `1.0`, memory `2.0Gi`, min replicas `1`, max replicas `1`.
 
@@ -456,7 +456,7 @@ VOICE_AGENT_PROJECT_ENDPOINT=https://$FoundryName.services.ai.azure.com/api/proj
 VOICE_AGENT_NAME=$VoiceAgentName
 VOICE_AGENT_MODEL=$VoiceAgentModel
 VOICE_AGENT_VOICE=$VoiceAgentVoice
-VOICE_AGENT_API_VERSION=2026-07-15
+VOICE_AGENT_MODEL_TYPE=managed
 FOUNDRY_RESOURCE_NAME=$FoundryName
 "@ | Set-Content -LiteralPath "$Repo\examples\foundry-voice-agent\.env.local" -Encoding utf8
 ```
@@ -494,4 +494,4 @@ Also copy `demo-ids.template.json` to `demo-ids.local.json` and fill in the corr
 
 ---
 
-*Last updated: 2026-10-02*
+*Last updated: 2026-12-01*

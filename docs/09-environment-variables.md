@@ -27,7 +27,7 @@ Record the values you used with every result set (`demo-ids.local.json`) — esp
 |---|---|---|
 | <img src="./assets/icons/gear.svg" width="24" alt=""/> | [Capacity constraints](#reproducing-under-capacity-constraints-read-first) and [region/identity](#region-and-identity-all-projects) | Deploy time, all projects |
 | <img src="./assets/icons/foundry.svg" width="24" alt=""/> | [Shared single-endpoint mode](#shared-single-endpoint-mode) | Examples pointed at the `platform\` resource |
-| <img src="./assets/icons/speech.svg" width="24" alt=""/> | Per-example variables: [Voice Live](#voice-live-api-example), [Realtime](#realtime-api-example), [voice agent](#foundry-voice-agent-example-preview) ![Public preview](./assets/badges/public-preview.svg) | Each example's azd env / Container App |
+| <img src="./assets/icons/speech.svg" width="24" alt=""/> | Per-example variables: [Voice Live](#voice-live-api-example), [Realtime](#realtime-api-example), [voice agent](#foundry-voice-agent-example) | Each example's azd env / Container App |
 | <img src="./assets/icons/container-apps.svg" width="24" alt=""/> | [Common app settings](#common-app-settings-all-examples) | Runtime, all examples |
 | <img src="./assets/icons/ai-search.svg" width="24" alt=""/> | [RAG](#rag-knowledge-search) | Runtime, knowledge search |
 | <img src="./assets/icons/communication-services.svg" width="24" alt=""/> | [Telephony](#telephony-acs-twilio-and-asterisk) | Runtime, phone channels |
@@ -49,7 +49,7 @@ Record the values you used with every result set (`demo-ids.local.json`) — esp
 | Container Apps capacity/quota unavailable in the AI region | **`AZURE_APP_LOCATION`** | Keep `AZURE_LOCATION` (AI) in `centralus`; set `AZURE_APP_LOCATION` to the nearest region with Container Apps (e.g. `eastus2`). Use the **same value for all three examples** so the app→AI network hop is equal. Changing it after deploy requires `azd down --purge` (resource names don't depend on it). |
 | `InsufficientQuota` on the realtime deployment | **`REALTIME_DEPLOYMENT_CAPACITY`** | Capacity units: for `gpt-realtime-2.1-mini` 1 unit = 10,000 TPM + 20 RPM (the portal shows TPM). The quota row is labelled `Requests Per Minute - <model> - GlobalStandard` but counts units; many subscriptions have 10 (= 100K TPM). The `preprovision` hook prints the available value. |
 | Model not offered / refused in a region | `AZURE_LOCATION`, `AZURE_OPENAI_REALTIME_MODEL`, `VOICE_LIVE_MODEL`, `VOICE_AGENT_MODEL` | Pick a region where Voice Live, Agent Service (voice agent), and the realtime model are all available: `centralus`, `eastus2`, `swedencentral`. |
-| Voice Live throttling under load (Voice Live + voice agent) | *(no variable)* | Per-resource limits (100 new connections/min, ≤120K TPM). In shared mode both managed-model examples draw on the **same** resource's limits; request an increase or run one example at a time. |
+| Voice Live throttling under load (Voice Live + voice agent) | *(no variable)* | Per-resource connection, token, and session limits apply. In shared mode both use the same resource's Voice Live headroom; also check model quota if self-deployed. |
 
 ## <img src="./assets/icons/foundry.svg" width="28" alt=""/> Region and identity (all projects)
 
@@ -107,26 +107,24 @@ Written by `scripts\use-shared-platform.ps1` from the `platform\` outputs. Empty
 | `REALTIME_TRANSCRIPTION_DEPLOYMENT` | runtime | empty | Separate transcription deployment (its own quota). |
 | `AZURE_OPENAI_TOKEN_SCOPE` / `AZURE_OPENAI_API_KEY` | runtime / local | `https://ai.azure.com/.default` / empty | Auth overrides. |
 
-## <img src="./assets/icons/foundry-agent-service.svg" width="28" alt=""/> Foundry voice agent example (preview)
+## <img src="./assets/icons/foundry-agent-service.svg" width="28" alt=""/> Foundry voice agent example
 
-![Public preview](./assets/badges/public-preview.svg)
+![GA](./assets/badges/ga.svg)
 
 | Variable | Scope | Default | Purpose |
 |---|---|---|---|
-| `VOICE_AGENT_MODEL` | deploy + agent | `gpt-realtime-2.1-mini` | Managed model stored on the agent (`gpt-realtime-mini`, `gpt-realtime`). No deployment. |
+| `VOICE_AGENT_MODEL` | deploy + agent | `gpt-realtime-2.1-mini` | Managed model or, in `self_deployed` mode, the existing compatible deployment's name. |
+| `VOICE_AGENT_MODEL_TYPE` | deploy + agent | `managed` | `managed` or `self_deployed`; the latter reuses a compatible deployment in the Foundry resource that contains the project. |
+| `VOICE_AGENT_STORE` | authoring hook | `false` | Set to `true` to persist conversations (includes audio and transcripts). The manual script can override with `--store` or `--no-store`. |
 | `VOICE_AGENT_VOICE` | deploy + agent | `en-US-Ava:DragonHDLatestNeural` | Voice stored on the agent. |
 | `VOICE_AGENT_NAME` | deploy + runtime | `voice-agent-demo` | Agent name. |
 | `VOICE_AGENT_PROJECT_NAME` | deploy (standalone) | `voice-agents` | Project created in standalone mode. |
-| `VOICE_AGENT_PROJECT` | runtime | Bicep | Project the bridge connects to (`agent-project-name`). |
+| `VOICE_AGENT_PROJECT` | runtime | Bicep | Project name in the `v1` WebSocket path. |
 | `VOICE_AGENT_PROJECT_ENDPOINT` | hook | Bicep | Used by `scripts\create-voice-agent.py`. |
 | `VOICE_AGENT_ENDPOINT` | runtime | Bicep | `https://<foundry>.services.ai.azure.com` |
-| `VOICE_AGENT_VERSION` | runtime | empty (latest) | Pin an agent version. |
-| `VOICE_AGENT_API_VERSION` | runtime | `2026-07-15` | Voice Live API version; used only with `VOICE_AGENT_ROUTE=voice-live`. |
-| `VOICE_AGENT_ROUTE` | runtime | `project` | `project` = Foundry portal sample route `/api/projects/<p>/agents/<a>/endpoint/protocols/voice` with `Foundry-Features: VoiceAgents=V1Preview` (verified live). `voice-live` = `/voice-live/realtime?agent-name=…&agent-project-name=…`; currently fails for `kind: voice` agents (server closes with 1008 after "Session configuration failed after 5 attempts"). |
-| `VOICE_AGENT_PROJECT_API_VERSION` | runtime | `2025-11-15-preview` | ![Public preview](./assets/badges/public-preview.svg) API version for the `project` route. |
-| `VOICE_AGENT_SEND_SESSION_CONFIG` | runtime | `false` | `true` sends an audio-only `session.update`; by default the agent owns the session (greeting, VAD, noise, echo, transcription). |
-| `VOICE_AGENT_TURN_DETECTION` | runtime | `azure_semantic_vad` | Only used when `VOICE_AGENT_SEND_SESSION_CONFIG=true`; the agent definition sets Azure semantic VAD. |
-| `VOICE_AGENT_TRANSCRIPTION_MODEL` | runtime | derived | Same rule as Voice Live. |
+| `VOICE_AGENT_VERSION` | deploy + runtime | empty (resolve by agent name) | Pin the tested agent version for new sessions using `agent_version_override`. Set the runtime model/voice labels to match the pinned definition. |
+
+The realtime voice-agent bridge uses project `v1` only. Remove old preview route, version and startup session-override settings from local or deployed environments. The saved definition owns audio defaults, greeting, prompt and tool declarations.
 
 ## <img src="./assets/icons/container-apps.svg" width="28" alt=""/> Common app settings (all examples)
 
@@ -137,6 +135,8 @@ Written by `scripts\use-shared-platform.ps1` from the `platform\` outputs. Empty
 | `AGENT_PROFILE_PATH` | runtime | `/app/config/agent-profile.json` | Default weather profile (instructions, tools). Set `/app/config/support-agent-profile.json` for the optional synthetic support scenario; publish a matching Foundry agent version. |
 | `STATIC_DIR` | runtime | `/app/static` | Browser UI. |
 | `SERVICE_WEB_RESOURCE_EXISTS` | deploy | set by azd | Reuse the deployed image on re-provision. |
+
+`scripts\run-local.ps1` defaults to port `8000` and the weather profile. Use `-Port` to compare apps in separate tabs and `-Profile` to select a staging or support profile.
 
 ## Weather tool configuration
 
@@ -153,7 +153,7 @@ Written by `scripts\use-shared-platform.ps1` from the `platform\` outputs. Empty
 
 There is **no weather runtime secret** to create, no key to pass through Bicep/azd, and no search subscription to configure. The former Open-Meteo key is no longer read. Existing Azure voice and phone-channel credentials are unchanged. NWS supplies nullable station measurements and named forecast intervals; results keep those distinctions and flag observations older than three hours rather than silently reporting old/missing data as current.
 
-Profile edits require a new app image for deployed instances. Foundry agent mode additionally requires a new agent version from the same profile and an updated/unset `VOICE_AGENT_VERSION` pin. The API examples read the local profile at process startup; the Foundry agent owns its tool declarations and prompt.
+For changes to tools or handlers, deploy an app image with the updated profile. The API examples also read their instructions at startup. Foundry requires publication of a new agent version for instructions, tools and audio defaults; update any `VOICE_AGENT_VERSION` pin after testing.
 
 ## <img src="./assets/icons/ai-search.svg" width="28" alt=""/> RAG (knowledge search)
 
@@ -208,5 +208,5 @@ Minimum length is 16 characters; avoid `;` in Asterisk `.conf` values (it starts
 
 **Next:** [10 Knowledge base](./10-knowledge-base.md)
 
-*Last updated: 2026-11-04*
+*Last updated: 2026-12-01*
 

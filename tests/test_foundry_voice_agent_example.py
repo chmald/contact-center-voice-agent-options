@@ -54,24 +54,21 @@ def _bridge(profile_path: Path, settings: VoiceAgentSettings, tokens: FakeTokenP
     return bridge, emitted
 
 
-async def test_voice_live_route_uses_agent_mode_query_not_model(profile_path):
+async def test_project_v1_route_encodes_agent_name_and_pins_tested_version(profile_path):
     bridge, _ = _bridge(
         profile_path,
-        VoiceAgentSettings(endpoint="https://demo.services.ai.azure.com/", project_name="voice-agents", agent_version="3", route="voice-live"),
+        VoiceAgentSettings(endpoint="https://demo.services.ai.azure.com/", project_name="voice agents",
+                           agent_name="weather/agent", agent_version="3"),
     )
     parsed = urlsplit(await bridge.build_url())
-    assert (parsed.scheme, parsed.netloc, parsed.path) == ("wss", "demo.services.ai.azure.com", "/voice-live/realtime")
-    assert parse_qs(parsed.query) == {
-        "api-version": ["2026-07-15"],
-        "agent-name": ["voice-agent-demo"],
-        "agent-project-name": ["voice-agents"],
-        "agent-version": ["3"],
-    }
+    assert (parsed.scheme, parsed.netloc) == ("wss", "demo.services.ai.azure.com")
+    assert parsed.path == "/api/projects/voice%20agents/agents/weather%2Fagent/endpoint/protocols/voice"
+    assert parse_qs(parsed.query) == {"api-version": ["v1"], "agent_version_override": ["3"]}
 
 
 async def test_headers_are_entra_only(profile_path):
     tokens = FakeTokenProvider()
-    bridge, _ = _bridge(profile_path, VoiceAgentSettings(endpoint="https://d", project_name="p", route="voice-live"), tokens)
+    bridge, _ = _bridge(profile_path, VoiceAgentSettings(endpoint="https://d", project_name="p"), tokens)
     assert await bridge.build_headers() == {"Authorization": "Bearer fake-token"}
     assert tokens.scopes == [VOICE_AGENT_SCOPE]
 
@@ -81,38 +78,8 @@ def test_no_session_update_by_default_because_the_agent_owns_the_session(profile
     assert bridge.build_session_update() is None
 
 
-def test_optional_session_update_carries_audio_pipeline_only(profile_path):
-    bridge, _ = _bridge(profile_path, VoiceAgentSettings(endpoint="https://d", project_name="p", send_session_config=True))
-    update = bridge.build_session_update()
-    assert update["type"] == "session.update"
-    session = update["session"]
-    assert "input_audio_echo_cancellation" not in session
-    for agent_owned in ("instructions", "tools", "tool_choice", "voice", "temperature"):
-        assert agent_owned not in session
-    assert session["input_audio_sampling_rate"] == 24000
-    assert session["turn_detection"]["type"] == "azure_semantic_vad"
-    assert session["input_audio_noise_reduction"] == {"type": "azure_deep_noise_suppression"}
-    assert session["input_audio_transcription"] == {"model": "azure-speech"}
-
-
-async def test_default_project_route_matches_the_foundry_portal_sample(profile_path):
-    tokens = FakeTokenProvider()
-    bridge, _ = _bridge(
-        profile_path,
-        VoiceAgentSettings(endpoint="https://demo.services.ai.azure.com", project_name="voice-agents", agent_name="my agent"),
-        tokens,
-    )
-    assert await bridge.build_url() == (
-        "wss://demo.services.ai.azure.com/api/projects/voice-agents/agents/my%20agent/endpoint/protocols/voice"
-        "?api-version=2025-11-15-preview"
-    )
-    assert await bridge.build_headers() == {"Authorization": "Bearer fake-token", "Foundry-Features": "VoiceAgents=V1Preview"}
-    with pytest.raises(ValueError, match="VOICE_AGENT_ROUTE"):
-        VoiceAgentSettings(endpoint="https://d", project_name="p", route="other")
-
-
 async def test_connect_sends_no_instruction_override_or_session_config(profile_path):
-    server = FakeRealtimeServer(dialect="beta")
+    server = FakeRealtimeServer(dialect="ga")
     await server.start()
     try:
         profile = load_profile(profile_path)  # keeps the profile greeting on purpose
@@ -144,14 +111,10 @@ def test_settings_require_endpoint_and_project(monkeypatch):
     monkeypatch.delenv("VOICE_AGENT_PROJECT", raising=False)
     with pytest.raises(ValueError, match="VOICE_AGENT_PROJECT"):
         VoiceAgentSettings.from_env()
-    with pytest.raises(ValueError, match="TURN_DETECTION"):
-        VoiceAgentSettings(endpoint="https://d", project_name="p", turn_detection="semantic_vad")
-
-
 async def test_agent_function_call_is_answered_by_shared_rag_tool(support_profile_path, monkeypatch):
     monkeypatch.delenv("AZURE_SEARCH_ENDPOINT", raising=False)
     server = FakeRealtimeServer(
-        dialect="beta",
+        dialect="ga",
         script_function_call=True,
         function_name="search_knowledge_base",
         function_arguments={"query": "support hours"},
@@ -172,7 +135,9 @@ async def test_agent_function_call_is_answered_by_shared_rag_tool(support_profil
 
     parsed = urlsplit(server.path)
     assert parsed.path == "/api/projects/voice-agents/agents/voice-agent-demo/endpoint/protocols/voice"
-    assert server.headers.get("foundry-features") == "VoiceAgents=V1Preview"
+    assert parse_qs(parsed.query) == {"api-version": ["v1"]}
+    assert server.headers["authorization"] == "Bearer fake-token"
+    assert "foundry-features" not in server.headers
     outputs = [
         json.loads(e["item"]["output"])
         for e in server.received_events
@@ -180,6 +145,8 @@ async def test_agent_function_call_is_answered_by_shared_rag_tool(support_profil
     ]
     assert outputs[0]["results"][0]["source"] == "kb/support-hours"
     assert any(m["type"] == "tool_call" and m["name"] == "search_knowledge_base" for m in emitted)
+    assert any(m["type"] == "audio" for m in emitted)
+    assert server.rejected_response_creates == 0
 
 
 def _load_create_script():
@@ -201,12 +168,32 @@ def test_agent_definition_is_built_from_the_shared_profile(profile_path):
     assert [t["name"] for t in definition["tools"]] == [t["name"] for t in profile["tools"]]
     assert all(t["type"] == "function" for t in definition["tools"])
     assert "handler_config" not in json.dumps(definition)  # server never sees local handler wiring
-    assert definition["audio"]["output"] == {"voice": "en-US-Ava:DragonHDLatestNeural", "voice_type": "azure-standard"}
+    pcm = {"type": "audio/pcm", "rate": 24000}
+    assert definition["audio"]["input"]["format"] == pcm
+    assert definition["audio"]["output"] == {
+        "format": pcm, "voice": "en-US-Ava:DragonHDLatestNeural", "voice_type": "azure-standard",
+    }
     assert definition["audio"]["input"]["turn_detection"] == {"type": "azure_semantic_vad"}
     assert definition["audio"]["input"]["transcription"] == {"model": "azure-speech"}
     assert "echo_cancellation" not in definition["audio"]["input"]
     assert definition["greeting"] == {"type": "template", "text": profile["greeting"]}
     assert module.voice_config("marin") == {"voice": "marin", "voice_type": "openai"}
+    assert definition["store"] is False
+
+
+def test_dry_run_reuses_deployment_and_only_stores_conversations_on_opt_in(profile_path, monkeypatch, capsys):
+    module = _load_create_script()
+    monkeypatch.setenv("VOICE_AGENT_STORE", "false")
+    monkeypatch.setenv("VOICE_AGENT_MODEL_TYPE", "self_deployed")
+    monkeypatch.setenv("VOICE_AGENT_MODEL", "existing-rt-production-name")
+    monkeypatch.setattr(sys, "argv", ["create-voice-agent.py", "--profile", str(profile_path), "--dry-run", "--store"])
+
+    assert module.main() == 0
+    definition = json.loads(capsys.readouterr().out)
+    assert definition["model"] == "existing-rt-production-name"
+    assert definition["model_type"] == "self_deployed"
+    assert definition["sub_protocol"] == "realtime"
+    assert definition["audio"]["input"]["transcription"] == {"model": "azure-speech"}
     assert definition["store"] is True
 
 
@@ -222,9 +209,49 @@ def test_agent_definition_is_accepted_by_the_sdk_model(profile_path):
     assert round_trip["tools"][0]["type"] == "function"
 
 
+def test_authoring_sdk_sends_ga_create_without_preview_opt_in(profile_path, monkeypatch):
+    import azure.identity
+    from azure.core.credentials import AccessToken
+    from azure.core.pipeline.transport import RequestsTransport
+
+    module = _load_create_script()
+    project = "https://demo.services.ai.azure.com/api/projects/voice-agents"
+    monkeypatch.setattr(sys, "argv", ["create-voice-agent.py", "--profile", str(profile_path),
+                                     "--project-endpoint", project, "--no-store"])
+
+    class FakeCredential:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def get_token(self, *_args, **_kwargs):
+            return AccessToken("fake-token", 2147483647)
+
+    class RequestCaptured(Exception):
+        pass
+
+    def capture(_transport, request, **_kwargs):
+        parsed = urlsplit(request.url)
+        assert parsed.path.endswith("/api/projects/voice-agents/agents/voice-agent-demo/versions")
+        assert parse_qs(parsed.query) == {"api-version": ["v1"]}
+        assert "Foundry-Features" not in request.headers
+        assert json.loads(request.body)["definition"]["sub_protocol"] == "realtime"
+        raise RequestCaptured
+
+    monkeypatch.setattr(azure.identity, "DefaultAzureCredential", FakeCredential)
+    monkeypatch.setattr(RequestsTransport, "send", capture)
+    with pytest.raises(RequestCaptured):
+        module.main()
+
+
 def test_main_loads_and_reports_agent(monkeypatch, profile_path, repo_root):
     monkeypatch.setenv("VOICE_AGENT_ENDPOINT", "https://demo.services.ai.azure.com")
     monkeypatch.setenv("VOICE_AGENT_PROJECT", "voice-agents")
+    monkeypatch.setenv("VOICE_AGENT_VERSION", "3")
+    monkeypatch.setenv("VOICE_AGENT_MODEL_TYPE", "self_deployed")
+    monkeypatch.setenv("VOICE_AGENT_MODEL", "existing-realtime")
     monkeypatch.setenv("AGENT_PROFILE_PATH", str(profile_path))
     monkeypatch.setenv("STATIC_DIR", str(repo_root / "shared" / "static"))
     monkeypatch.delenv("AZURE_CLIENT_ID", raising=False)
@@ -237,8 +264,8 @@ def test_main_loads_and_reports_agent(monkeypatch, profile_path, repo_root):
         spec.loader.exec_module(module)
         with TestClient(module.app) as client:
             payload = client.get("/api/info").json()
-        assert payload["api"] == "Foundry Voice Agent (preview)"
-        assert payload["model"] == "gpt-realtime-2.1-mini (agent voice-agent-demo)"
+        assert payload["api"] == "Foundry Voice Agent"
+        assert payload["model"] == "existing-realtime deployment (agent voice-agent-demo v3)"
     finally:
         sys.modules.pop("voice_agent_main", None)
 

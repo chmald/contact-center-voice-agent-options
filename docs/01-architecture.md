@@ -14,7 +14,7 @@
 <p>
   <img src="./assets/badges/version.svg" alt="Version v1.4.2">
   <img src="./assets/badges/ga.svg" alt="Voice Live and Realtime: GA">
-  <img src="./assets/badges/public-preview.svg" alt="Foundry voice agent: Public preview">
+  <img src="./assets/badges/static-only.svg" alt="Foundry project v1 route checked locally">
   <img src="./assets/badges/optional.svg" alt="Phone channels and Search are optional">
 </p>
 
@@ -93,7 +93,7 @@ Reference architecture for the Voice Live API vs. GPT Realtime API vs. Foundry v
 |---|---|---|---|
 | <img src="./assets/icons/folder.svg" width="20" alt="Folder"> Example root | `examples\voice-live-api\` | `examples\realtime-api\` | `examples\foundry-voice-agent\` |
 | <img src="./assets/icons/code.svg" width="20" alt="Code"> Bridge file | `examples\voice-live-api\src\voice_live_bridge.py` | `examples\realtime-api\src\realtime_api_bridge.py` | `examples\foundry-voice-agent\src\voice_agent_bridge.py` |
-| <img src="./assets/icons/speech.svg" width="20" alt="Speech endpoint"> Endpoint | `wss://<resource>.services.ai.azure.com/voice-live/realtime?api-version=2026-07-15&model=<model>` | `wss://<resource>.openai.azure.com/openai/v1/realtime?model=<deployment>` | `wss://<resource>.services.ai.azure.com/api/projects/<project>/agents/<agent>/endpoint/protocols/voice?api-version=2025-11-15-preview` + `Foundry-Features: VoiceAgents=V1Preview` |
+| <img src="./assets/icons/speech.svg" width="20" alt="Speech endpoint"> Endpoint | `wss://<resource>.services.ai.azure.com/voice-live/realtime?api-version=2026-07-15&model=<model>` | `wss://<resource>.openai.azure.com/openai/v1/realtime?model=<deployment>` | `wss://<resource>.services.ai.azure.com/api/projects/<project>/agents/<agent>/endpoint/protocols/voice?api-version=v1`; optional `agent_version_override` |
 | <img src="./assets/icons/file.svg" width="20" alt="Schema"> Session schema | Flat Voice Live schema | GA nested Realtime schema | Agent mode: **no** `session.update` and no greeting `response.create` by default; instructions, tools, voice, greeting, and audio pipeline are stored on the agent |
 | <img src="./assets/icons/foundry-models.svg" width="20" alt="Model"> Default model | `gpt-realtime-mini` | `gpt-realtime-2.1-mini` | `gpt-realtime-2.1-mini` |
 | <img src="./assets/icons/media-file.svg" width="20" alt="Voice"> Default voice | `en-US-Ava:DragonHDLatestNeural` | `marin` | `en-US-Ava:DragonHDLatestNeural` stored on the agent |
@@ -116,8 +116,8 @@ The numbered steps below describe the browser path. Phone adapters use the same 
 4. The example-specific bridge opens the upstream WebSocket:
    - Voice Live: `/voice-live/realtime` with `api-version=2026-07-15` and `model=<managed-model>`.
    - Realtime: `/openai/v1/realtime` with `model=<deployment-name>` and no `api-version`.
-   - Foundry voice agent: project-scoped route `/api/projects/<project>/agents/<agent>/endpoint/protocols/voice?api-version=2025-11-15-preview` with `Foundry-Features: VoiceAgents=V1Preview` (Foundry portal sample; default). The older `/voice-live/realtime?agent-name=…&agent-project-name=…` route (`VOICE_AGENT_ROUTE=voice-live`) currently fails for `kind: voice` agents.
-5. Voice Live and Realtime send `session.update` built from `config\agent-profile.json` plus API-specific audio, voice, VAD, transcription, tool, and token settings. In Foundry agent mode, `scripts\create-voice-agent.py` has already stored instructions, function tools, voice, a template greeting, the audio pipeline (Azure semantic VAD, deep noise suppression, echo cancellation, transcription), and `store: true` on a versioned agent, so the bridge sends no `session.update` and no greeting; it waits for `session.created` and streams audio. Agent Service rejects `response.create` with `instructions`.
+   - Foundry voice agent: project-scoped route `/api/projects/<project>/agents/<agent>/endpoint/protocols/voice?api-version=v1` with Entra auth and no preview opt-in. The Voice Live route for a separate Foundry text agent is a different integration.
+5. Voice Live and Realtime send `session.update` built from `config\agent-profile.json` plus API-specific audio and tool settings. `scripts\create-voice-agent.py` saves those defaults and the greeting in a Foundry voice-agent version. The Foundry bridge waits for `session.created`, then streams audio without a startup override or a second greeting. Conversation storage is opt-in.
 6. The browser captures microphone audio with `AudioWorklet`, resamples to 24 kHz PCM16, base64-encodes each chunk, and sends `{"type":"audio","audio":"..."}`.
 7. The bridge forwards audio chunks upstream as `input_audio_buffer.append`.
 8. Server VAD or semantic VAD emits `input_audio_buffer.speech_stopped`; the bridge marks turn start for TTFA.
@@ -181,8 +181,8 @@ The root README has the three-way comparison, while [`06-comparison-one-pager.md
 |---|---|---|---|
 | `examples\voice-live-api\src\voice_live_bridge.py` | Builds `/voice-live/realtime` URL with `api-version=2026-07-15`; flat session schema; Azure or OpenAI voice object; Azure semantic VAD; managed model string; sends instructions and tools each session. | Not used. | Not used. |
 | `examples\realtime-api\src\realtime_api_bridge.py` | Not used. | Builds `/openai/v1/realtime` URL with no `api-version`; GA nested session schema; deployment name in `model=`; optional transcription deployment; sends instructions and tools each session. | Not used. |
-| `examples\foundry-voice-agent\src\voice_agent_bridge.py` | Not used. | Not used. | Defaults to `VOICE_AGENT_ROUTE=project`: builds `/api/projects/<p>/agents/<a>/endpoint/protocols/voice` with the `Foundry-Features` header; sends no session config or greeting because the agent owns them. The alternative `VOICE_AGENT_ROUTE=voice-live` currently fails for `kind: voice` agents in local testing. |
-| `scripts\create-voice-agent.py` | Not used. | Not used. | Creates a Foundry Agent Service voice agent version from `config\agent-profile.json` through `azure-ai-projects` 2.7.0 with `allow_preview=True`. <img src="./assets/badges/public-preview.svg" alt="Public preview"> |
+| `examples\foundry-voice-agent\src\voice_agent_bridge.py` | Not used. | Not used. | Builds the project voice `v1` URL and optional `agent_version_override`; sends no startup session config or greeting because the agent owns them. |
+| `scripts\create-voice-agent.py` | Not used. | Not used. | Creates a Foundry voice-agent version from `config\agent-profile.json` through `azure-ai-projects` 2.11.0 on the stable API. <img src="./assets/badges/ga.svg" alt="GA"> |
 | `examples\*\infra\modules\resources.bicep` | Standalone: own Foundry resource with project management, project, and role assignments; no model deployment. Shared: reuses platform resource/project. | Standalone: own Foundry resource with project management, project, and `accounts/deployments` realtime model. Shared: reuses platform resource/project/deployment. | Standalone: own Foundry resource with `allowProjectManagement: true`, system identity, and a `Microsoft.CognitiveServices/accounts/projects@2025-06-01` project. Shared: reuses platform resource/project. |
 | `examples\*\infra\main.parameters.json` | Uses `VOICE_LIVE_MODEL`, `VOICE_LIVE_VOICE`, and `MAX_CONCURRENT_SESSIONS`. | Uses `AZURE_OPENAI_REALTIME_MODEL`, `AZURE_OPENAI_REALTIME_MODEL_VERSION`, `AZURE_OPENAI_REALTIME_DEPLOYMENT`, `REALTIME_DEPLOYMENT_CAPACITY`, `REALTIME_VERSION_UPGRADE_OPTION`, `REALTIME_VOICE`, and `MAX_CONCURRENT_SESSIONS`. | Uses `VOICE_AGENT_MODEL`, `VOICE_AGENT_VOICE`, `VOICE_AGENT_NAME`, `VOICE_AGENT_PROJECT_NAME`, shared-project values, and `MAX_CONCURRENT_SESSIONS`. |
 
@@ -236,9 +236,9 @@ Learn guidance recommends WebRTC for low-latency browser audio on the Realtime A
 
 `shared\static\` and `shared\voiceagent_core\` are the comparison harness, reused by three independently deployed app instances. Shared implementation does not mean a shared running bridge or distributed `SessionHub`. If behavior belongs to all three options, it stays shared. If it is an upstream contract difference, it belongs in the example-specific bridge, agent-creation hook, or Bicep.
 
-### Foundry voice agent as preview third option
+### Foundry voice agent as the versioned option
 
-The Foundry voice agent example is included as a public-preview third option, not a production recommendation. Its design decision is that the agent owns instructions, function-tool declarations, voice, storage, and versioning in a Foundry project, including the greeting and audio pipeline settings, while the bridge streams audio and executes tools through the shared `ToolRegistry`. That keeps RAG and phone/browser behavior identical across all three examples while showing the governance and observability benefits of a Foundry-hosted agent.
+The Foundry voice agent owns instructions, function-tool declarations, voice, greeting and audio defaults in a versioned definition. The bridge keeps streaming media and executing the same client functions. Managed models need no separate deployment; `self_deployed` reuses a compatible deployment in the Foundry resource. See [the migration playbook](./11-migrate-from-realtime.md) and [the separate status of preview features](https://learn.microsoft.com/en-us/azure/foundry/agents/overview#general-availability-and-preview-features).
 
 ### Managed identity and disabled local auth
 
@@ -250,7 +250,7 @@ The deployed path uses Entra tokens and user-assigned managed identities. `disab
 
 ### Model defaults
 
-Voice Live defaults to `gpt-realtime-mini` because it is GA in Voice Live and confirmed in the recommended common regions. Realtime defaults to `gpt-realtime-2.1-mini` version `2026-07-07` because it is GA, has a confirmed retirement date in the brief, and has published retail pricing. The Foundry voice agent defaults to managed `gpt-realtime-2.1-mini` to show the newest agent-mode path without creating an Azure OpenAI deployment.
+Voice Live defaults to managed `gpt-realtime-mini`. Realtime defaults to `gpt-realtime-2.1-mini` version `2026-07-07` on an explicit deployment. The Foundry voice agent defaults to managed `gpt-realtime-2.1-mini` to show versioned configuration without a separate deployment. Match model, voice and settings when making latency comparisons, and re-check availability when you deploy.
 
 ### Raw WebSockets
 
@@ -314,7 +314,7 @@ Keep the extension generic:
 ## Production hardening
 
 > [!WARNING]
-> The v1 baseline is a demo. Work through this list before treating any path as production, and remember the Foundry voice agent is public preview.
+> This is a demo, not a production template. Work through this list and check the release stage of every optional feature you intend to use.
 
 - Replace browser WebSocket audio with WebRTC for Realtime browser apps where low latency is the priority.
 - Harden the telephony adapters for production: Entra ID–protected Event Grid delivery instead of a query-string secret, and a production-grade resampler (or native G.711 upstream sessions) for the Twilio path.
@@ -330,4 +330,4 @@ Keep the extension generic:
 
 ---
 
-*Last updated: 2026-11-04*
+*Last updated: 2026-12-01*

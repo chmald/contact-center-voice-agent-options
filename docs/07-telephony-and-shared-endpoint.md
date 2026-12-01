@@ -144,29 +144,27 @@ limits — it does not remove them.
 | | Voice Live API (managed model, e.g. `gpt-realtime-mini`) | Azure OpenAI Realtime API |
 |---|---|---|
 | What you create | `AIServices` resource only — **no model deployment** | `AIServices` resource **plus** a Global Standard model deployment |
-| What limits you | **Per-resource** Voice Live limits (S0): **100 new connections/min**, **≤ 120,000 TPM**, **≤ 60 min per session** | **Deployment quota** for that model + version, set in **capacity units** (`REALTIME_DEPLOYMENT_CAPACITY`). For `gpt-realtime-2.1-mini` 1 unit = **10,000 TPM + 20 RPM**, so 10 units = 100K TPM / 200 RPM (the portal shows it as TPM). `az cognitiveservices usage list` labels the quota row `Requests Per Minute - <model> - GlobalStandard`, but it is counted in units (often 10 by default). Documented default for base `gpt-realtime` Global Standard: 100,000 TPM / 200 RPM; mini and 2.1-mini rows aren't listed separately |
+| What limits you | **Per-resource** Voice Live limits (S0): **100 new connections/min**, **up to 60 min per session**; confirm effective TPM | **Deployment quota**, set in **capacity units** (`REALTIME_DEPLOYMENT_CAPACITY`). On the reference `gpt-realtime-2.1-mini` deployment, 1 unit gave 10K TPM and 20 RPM. Verify your actual rates. |
 | Scope of the limit | One Voice Live/Speech resource | Moving to **subscription-level pools**: Global Standard deployments of the same model + version share one pool across all regions in the subscription (started after 2026-05-07 with some models, "soon all models") |
-| What you raise | **New connections/min** (only adjustable item); TPM rises with it at **TPM = NCPM × 4,000** | TPM quota for the model/version |
+| What you raise | **New connections/min**; changes to the connection limit affect the token limit | Quota for the model and deployment type |
 | How you ask | Azure portal **support request** (Speech / Voice Live quota) | Azure OpenAI quota request (https://aka.ms/oai/stuquotarequest) or Foundry → Quota |
 | Region capacity / model end-of-life | Managed by the service for native models (no per-version quota request) | Your problem: region capacity can block deployments, and new quota is refused on versions near retirement (the current escalation) |
 | Input transcription | Built in (`gpt-4o-mini-transcribe` / `azure-speech`); no extra deployment or quota | A **separate** transcription model deployment with its **own** quota |
 | PTU | n/a | Not offered for realtime models (per the region-availability matrix at verification time) |
-| Voice Live BYOM exception | With a BYOM profile, Voice Live calls **your** Foundry deployment, so that deployment's quota applies as well (inferred from the BYOM model — confirm before relying on it). This demo does not use BYOM. | — |
+| Deployment reuse | Direct [Voice Live BYOM](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/how-to-bring-your-own-model) is not part of the managed Voice Live example. The Foundry app can use `self_deployed`; check the selected deployment's quota in addition to the Voice Live resource limits. | The app always uses a customer-deployed model. |
 
-**Learn inconsistency to confirm with support:** the Voice Live quota table lists S0 defaults of
-100 NCPM and ≤ 120,000 TPM, but the same page's formula example says 30 NCPM × 4,000 = 120,000 TPM
-(100 NCPM × 4,000 would be 400,000). Plan with **120,000 TPM** until a support engineer confirms
-the effective TPM for the resource.
+Confirm the effective token limit with the current quota reference and support before
+committing capacity. Connection rate and steady-state concurrency are different tests.
 
 ### What this means in the shared-endpoint setup
 
 - All three examples run on the **same `AIServices` resource**, but not on the same limits:
   - **Realtime API** uses only the platform deployment's quota (capacity units: 10K TPM + 20 RPM each).
   - **Voice Live API** and the **Foundry voice agent** both use the resource's **per-resource
-    Voice Live limits** (the voice agent is Voice Live in agent mode). They **share** those limits:
-    100 new connections/min and ≤120K TPM across both apps together.
-  - Load on the Realtime app does not reduce Voice Live headroom, and vice versa. Load on the
-    Voice Live app **does** reduce the voice agent's headroom.
+    Voice Live limits**, including connection rate and token throughput.
+  - With managed models, load on the Realtime app does not draw from the Voice Live limit.
+    With a self-deployed Foundry agent on the same deployment, budget that deployment's quota
+    for both the Realtime app and the voice agent.
 - For a fair capacity test of the two managed-model options, run them **one at a time**, or give
   the voice agent its own Foundry resource (standalone mode) so each has its own limits.
 - If other workloads also use Voice Live on this resource, they share the same per-resource
@@ -175,13 +173,12 @@ the effective TPM for the resource.
   of the hour) independently of steady concurrency; the Realtime deployment has an **RPM** limit
   as well as TPM.
 - Size both the same way: **p90 TPM per call × target concurrent calls**, from the load probe.
-  Example: 20 calls at ~80K TPM each ≈ 1.6M TPM — more than the Voice Live default (120K) and the
-  base Realtime default (100K), so either path needs an increase before a 20-caller test is fair.
+  Compare with the effective limits for the resource and deployment, leaving headroom for bursts.
 - `MAX_CONCURRENT_SESSIONS` is per app replica (`maxReplicas: 1`), so each app enforces its own
   cap. Set it to what the corresponding limit can actually hold, or overflow tests will measure
   throttling instead of admission control.
 
-Sources (verified 2026-09-28): Voice Live quotas and limits —
+Sources (Voice Live limits reviewed 2026-12-01): Voice Live quotas and limits —
 https://learn.microsoft.com/en-us/azure/ai-services/speech-service/speech-services-quotas-and-limits ·
 Voice Live overview ("fully managed, so you don't need to deploy models, worry about capacity
 planning, or provision throughput") — https://learn.microsoft.com/en-us/azure/ai-services/speech-service/voice-live ·
@@ -469,4 +466,4 @@ Logs (Log Analytics → `ContainerAppConsoleLogs_CL`): `voice_session_start/end`
 
 **Next:** [09 Environment variables](./09-environment-variables.md)
 
-*Last updated: 2026-11-04*
+*Last updated: 2026-12-01*

@@ -112,11 +112,12 @@ def test_connection_labels_preserve_routes_and_wrapping(diagram_xml):
     for required in (
         "/voice-live/realtime?api-version=",
         "/openai/v1/realtime?model=<deployment>",
-        "/api/projects/<p>/agents/<a>/endpoint/protocols/voice?api-version=",
-        "Foundry-Features:", "VoiceAgents=V1Preview", "PREVIEW",
+        "/api/projects/<p>/agents/<a>/endpoint/protocols/voice?api-version=v1",
+        "agent_version_override",
         "ACS", "Twilio", "Asterisk", "per-app admission",
     ):
         assert required in labels
+    assert "VoiceAgents=V1Preview" not in labels
 
 
 def test_png_exports_exist_and_are_valid_images(repo_root):

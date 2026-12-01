@@ -55,12 +55,12 @@ The [CHANGELOG](../CHANGELOG.md) records the Azure runs below as **verified live
 | `vldemo` (Voice Live) | Existing Foundry resource upgraded in place, project `voice-agents` created, app healthy, 1-session probe OK on `gpt-realtime-2.1-mini` (p50 TTFA 795 ms) | 1.2.5 |
 | `rtdemo` (Realtime) | Existing account upgraded in place (no data loss), project `voice-agents` created, deployment unchanged (10 units = 100K TPM / 200 RPM), deployment listed by the project `/deployments` API, app healthy, 1-session probe OK (p50 TTFA 878 ms) | 1.2.4 |
 | Capacity units | `az cognitiveservices model list` and the live deployment's `rateLimits` confirmed units → TPM/RPM for `gpt-realtime-2.1-mini` and `gpt-realtime-mini` | 1.2.3 |
-| Foundry voice agent | Reproduced the agent-mode route failure; project route verified through the real `VoiceAgentBridge`: greeting, `search_knowledge_base` tool call answered by the shared RAG tool, spoken answer | 1.2.2 |
+| Foundry voice agent (historical route) ![Public preview at the time](./assets/badges/public-preview.svg) | Greeting, `search_knowledge_base` client-function exchange and spoken answer | 1.2.2 |
 | `kbdemo` (knowledge project) | Search service created, 40 documents indexed, semantic query "I lost my phone and cannot sign in" returned `kb/mfa-lost-phone` first | 1.3.0 |
 | `vldemo` and `fademo` against `kbdemo` | `/api/info` reports `azure-ai-search:knowledge`; a live question about a lost authenticator phone produced a `search_knowledge_base` call answered from `kb/mfa-lost-phone` and a grounded spoken answer on both | 1.3.0 |
 | Telephony script on a live azd env | `scripts\enable-telephony.ps1` kept existing secrets and generated Asterisk config matching the env (script test only, not a call) | 1.4.2 |
 
-**Static-only (not recorded as run live):** the unit and contract suite (98 tests at 1.4.0), ACS and Twilio live calls, a real Asterisk call (the Asterisk probe was verified against a local `uvicorn` server, not a deployed app), the 4/10/20-session load sweeps, and the same-model bake-off rows.
+**Validated locally, not against Azure:** the December 2026 Foundry project `v1` upgrade, including the Entra-only handshake, version override, stable SDK create request, and client-function round trip. The revised route, deployed weather calls, ACS/Twilio/Asterisk calls, the 4/10/20-session load sweeps, and same-model results still need live evidence.
 
 > [!CAUTION]
 > Don't quote a latency or capacity number from this page as a benchmark. The two 1-session probe values above are single data points from a first live run; the results-recording tables below are templates for you to fill in.
@@ -90,7 +90,7 @@ What the suite covers:
 | `tests\test_server.py` | `/healthz`, `/api/info`, WebSocket happy path, and admission control returning `busy` when `MAX_CONCURRENT_SESSIONS` is exceeded |
 | `tests\test_voice_live_example.py` | Voice Live endpoint construction, token scope, flat session schema, Azure and OpenAI voice config, transcription defaults, beta-style event compatibility, Dockerfile COPY guards, Bicep RBAC and local-auth guards, and `azure.yaml` remote build guards |
 | `tests\test_realtime_example.py` | Realtime GA `/openai/v1/realtime` URL with no `api-version`, no `OpenAI-Beta` header, token-scope override, nested GA session schema, optional transcription deployment, GA fake-upstream tool flow, Dockerfile COPY guards, Bicep model deployment guards, and `azure.yaml` remote build guards |
-| `tests\test_foundry_voice_agent_example.py` | Foundry voice-agent URL/auth/session contract, agent-mode audio-only `session.update`, client-executed tool/RAG flow, agent definition creation from `config\agent-profile.json`, and infra/postprovision hook guards |
+| `tests\test_foundry_voice_agent_example.py` | Foundry project `v1` URL and version pin, Entra-only handshake, no startup overrides, client-executed tool/RAG flow using GA audio events, stable SDK creation and self-deployed model selection |
 | `tests\test_loadtest_probe.py` | Concurrency probe summary math (ready, busy, error, p50/p90 TTFA, response ms, tokens per turn, per-session TPM, aggregate TPM), plus an end-to-end run against a real `uvicorn` app and the fake upstream: greeting drained, turns measured, and the session over the cap reported as `busy` |
 | `tests\test_reusability_guards.py` | No domain leakage into shared or load-test Python, no secret patterns, no personal profile paths (`C:\Users\<name>`), no internal authoring or sales-process terminology, and no customer-identifying terms. The terms are kept out of the repo on purpose: list them one per line in the gitignored `tests\forbidden-terms.local.txt`, or set `FORBIDDEN_TERMS="a,b"`. The check skips when neither is present. |
 | `tests\test_retarget_domain.py` | End-to-end retargeting by profile and data file only, proving the example domain is not hardcoded into shared code |
@@ -216,7 +216,7 @@ Results-recording table template:
 
 ## Same-model bake-off matrix
 
-Use the same prompts file and the same session sweep for every row. For apples-to-apples testing, deploy each API with both allowed model settings.
+Use the same prompts, channel, audio settings, supported voice, region and concurrency. The default paths showcase different audio features and models; default timings aren't an apples-to-apples benchmark. Confirm each selected model and voice is offered before reconfiguring a test environment.
 
 | Row | Example | Model setting commands | Probe output |
 |---|---|---|---|
@@ -265,7 +265,7 @@ Generic sizing examples:
 |---|---|---|
 | 20 calls at about 80K TPM per call | `80,000 x 20` | About 1.6M TPM required |
 | 200K TPM quota with 80K TPM per call | `200,000 / 80,000` | Only about 2 concurrent calls with clean headroom |
-| Voice Live default S0 limit | service limit | 120K TPM, 100 new connections per minute, 60-minute sessions |
+| Voice Live default S0 limit | service limit | 100 new connections per minute and 60-minute sessions; confirm effective TPM |
 | Foundry voice agent default limit | service limit | Same Voice Live resource limits; shared with Voice Live in shared-platform mode |
 
 If the probe shows long pauses before errors appear, treat that as a capacity signal. The cheapest fix is usually fewer tokens per call:
@@ -321,13 +321,13 @@ Azure OpenAI metrics to watch for the Realtime API:
 Voice Live and voice-agent limits to keep visible during test planning:
 
 - 100 new connections per minute.
-- 120,000 TPM.
+- Effective token limit for the resource; confirm it before the test.
 - 60-minute session cap.
 
 Foundry voice-agent observability to check:
 
-- Foundry portal traces for the versioned agent.
-- Stored transcripts/audio when `store: true` is enabled on the agent.
+- Optional Foundry traces for the versioned agent; voice monitoring and evaluation are [preview](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/voice-agent-observability).
+- Stored conversation text/audio only when explicitly enabled on the agent.
 - App-side `voice_turn` logs to keep the metric envelope comparable with the other examples.
 
 `Time to Response` is not available for Standard deployments, so the app-side metrics and probe results are the primary latency evidence.
@@ -362,16 +362,18 @@ and narrowband phone results separate.
 
 ## Five-minute walkthrough
 
+![Choose a target, run the common call checks, then canary and roll back new sessions](./assets/realtime-migration-paths.png)
+
 | Minute | Action | Presenter notes |
 |---|---|---|
-| 0:00-0:45 | Open all three deployed apps | "Same browser UI, same tools, same profile, same data. Only the upstream API changes." |
-| 0:45-1:30 | Show `/api/info` for all three | "The app reports API, model, voice, and session cap from the deployed config." |
-| 1:30-2:15 | Start Voice Live, allow mic, ask a short spoken question | "Voice Live gives managed model mode, Azure voices, semantic VAD, noise suppression, and echo cancellation without creating a model deployment." |
-| 2:15-3:00 | Start Realtime API, ask the same spoken question | "Realtime API uses an explicit Azure OpenAI deployment sized against quota." |
-| 3:00-3:45 | Type the same configured tool question in all three | "Tools run server-side. Credentials and tool implementation never go to the browser." |
-| 3:45-4:30 | Show metrics panels | "The comparison uses app-side TTFA, response latency, tokens, and TPM, not subjective impressions only." |
-| 4:15-4:40 | Start the Foundry voice agent and show agent versions and traces | "The agent stores instructions, tools, voice, transcripts, traces, and evaluation hooks in Foundry; the bridge still executes tools so RAG stays shared." |
-| 4:40-5:00 | Show load-test result table | "Capacity decisions come from p90 TPM and concurrency math, then quota and service limits." |
+| 0:00–0:40 | Open the three apps and show the highlighted option on each | “The client and tool backend are the same. The upstream endpoint and the owner of the configuration differ.” |
+| 0:40–1:30 | Start Realtime. Ask “What's the weather in zero two one zero eight?” | “This is the baseline. Note `02108` in the tool arguments and the app-side time to first audio. The app owns the session and the deployment.” |
+| 1:30–2:20 | Stop Realtime. Repeat on Voice Live and speak over the answer | “This path needs a different session schema and event names but keeps the media path and tool handler. Listen for barge-in and compare the selected voices.” |
+| 2:20–3:20 | Repeat on Foundry; show the current agent version and configured voice | “The greeting and audio defaults come from a saved version. The bridge still executes `get_weather`. A compatible existing model deployment is optional.” |
+| 3:20–4:20 | Try `00000`; compare the tools, audio and metrics panels | “A lookup failure should be explicit, not invented. These are sample calls, not benchmark results.” |
+| 4:20–5:00 | Show the migration and rollback gates | “Keep Realtime live, validate the target with the same workload, canary only new sessions, and send new calls back if a gate fails.” |
+
+Use the [migration playbook](./11-migrate-from-realtime.md#rehearse-the-same-call-on-each-target) for prompts, expected outcomes and the version-change demonstration.
 
 ### Demo-script validation
 
@@ -384,4 +386,4 @@ and narrowband phone results separate.
 
 Next: [05 - Troubleshooting](./05-troubleshooting.md) →
 
-*Last updated: 2026-11-04*
+*Last updated: 2026-12-01*

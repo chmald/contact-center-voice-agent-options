@@ -1,7 +1,12 @@
 param(
     [Parameter(Mandatory = $true)]
     [ValidateSet("voice-live-api", "realtime-api", "foundry-voice-agent")]
-    [string]$Example
+    [string]$Example,
+
+    [ValidateRange(1, 65535)]
+    [int]$Port = 8000,
+
+    [string]$Profile
 )
 
 $ErrorActionPreference = "Stop"
@@ -25,6 +30,10 @@ $env:PYTHONPATH = @(
     (Join-Path $Root "shared"),
     (Join-Path $ExampleDir "src")
 ) -join [IO.Path]::PathSeparator
-$env:AGENT_PROFILE_PATH = Join-Path $Root "config\agent-profile.json"
+$env:AGENT_PROFILE_PATH = if ($Profile) {
+    (Resolve-Path -LiteralPath $Profile).Path
+} else {
+    Join-Path $Root "config\agent-profile.json"
+}
 
-python -m uvicorn main:app --app-dir (Join-Path $ExampleDir "src") --port 8000 --reload
+python -m uvicorn main:app --app-dir (Join-Path $ExampleDir "src") --port $Port --reload

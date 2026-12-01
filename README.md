@@ -13,25 +13,23 @@
 
 <p align="center">
   <img src="./docs/assets/badges/version.svg" alt="Version v1.4.2">
-  <img src="./docs/assets/badges/ga.svg" alt="Voice Live API and Realtime API: GA">
-  <img src="./docs/assets/badges/public-preview.svg" alt="Foundry voice agents: Public preview">
-  <img src="./docs/assets/badges/live-tested.svg" alt="Live-tested: browser, Search, voice agent">
-  <img src="./docs/assets/badges/static-only.svg" alt="Static-only: ACS and Twilio live calls">
+  <img src="./docs/assets/badges/ga.svg" alt="Core realtime paths: GA">
+  <img src="./docs/assets/badges/static-only.svg" alt="GA Foundry route validated locally; live Azure run pending">
 </p>
 
 > [!WARNING]
 > **For testing and demonstration purposes only.** This is a personal reference demo provided "as is" under the [MIT License](LICENSE), without warranty or support. It is not an official Microsoft product or sample, has not been through a production security review, and is not intended for production use. Review, test, and harden it before reusing any part of it, deploy only to non-production subscriptions, and never use real customer or personal data.
 
 > [!NOTE]
-> **Start here.** This is the front door: it explains the three options, what gets deployed, and the fastest path to a running demo. Building it end to end? Go to [00 — Reproduce this demo](./docs/00-reproduce-this-demo.md). Browser, Search, and voice-agent paths were live-tested on 2026-09-29; ACS and Twilio live calls have not been exercised (see [`CHANGELOG.md`](./CHANGELOG.md)).
+> **Start here.** Already on Azure OpenAI Realtime? Use the [migration playbook](./docs/11-migrate-from-realtime.md) or [one-page PDF](./docs/assets/comparison-one-pager.pdf). Building the demo? See [00 — Reproduce this demo](./docs/00-reproduce-this-demo.md). Earlier browser, Search and Foundry preview runs are in the [changelog](./CHANGELOG.md); the revised Foundry `v1` route is validated locally, not against a live Azure session.
 
 ## At a glance
 
 | | |
 |---|---|
-| <img src="./docs/assets/icons/speech.svg" width="20" alt="Voice Live"> **Voice Live API** | Managed speech-to-speech models, no model deployment. <img src="./docs/assets/badges/ga.svg" alt="GA"> |
+| <img src="./docs/assets/icons/speech.svg" width="20" alt="Voice Live"> **Voice Live API** | The app owns the session; Voice Live provides speech features and a managed model by default. <img src="./docs/assets/badges/ga.svg" alt="GA"> |
 | <img src="./docs/assets/icons/azure-openai.svg" width="20" alt="Realtime"> **Realtime API** | You deploy and size a Global Standard realtime model. <img src="./docs/assets/badges/ga.svg" alt="GA"> |
-| <img src="./docs/assets/icons/foundry-agent-service.svg" width="20" alt="Voice agent"> **Foundry voice agent** | Versioned Foundry agent served by Voice Live in agent mode. <img src="./docs/assets/badges/public-preview.svg" alt="Public preview"> |
+| <img src="./docs/assets/icons/foundry-agent-service.svg" width="20" alt="Voice agent"> **Foundry voice agent** | Versioned voice configuration in a Foundry project; a managed model or compatible existing deployment. <img src="./docs/assets/badges/ga.svg" alt="GA: core realtime voice-agent operations"> |
 | <img src="./docs/assets/icons/container-apps.svg" width="20" alt="Container Apps"> **Shape** | Three separate Container Apps, one shared Foundry resource, one shared bridge core. |
 | <img src="./docs/assets/icons/dev-console.svg" width="20" alt="Deploy"> **Deploy** | `scripts\demo.ps1 -Action Up` (PowerShell 7, Azure CLI, `azd`, Python 3.12+). |
 
@@ -39,9 +37,9 @@ Reusable, generic Microsoft demo repo for comparing **three ways to build a cont
 
 1. **Azure AI Voice Live API** — managed speech-to-speech models, no model deployment.
 2. **Azure OpenAI GPT Realtime API (GA)** — you deploy and size a realtime model.
-3. **Foundry voice agent (public preview)** — a Foundry Agent Service agent served by Voice Live in agent mode.
+3. **Microsoft Foundry voice agent** — a versioned voice-based prompt agent built on Voice Live, exposed through the Foundry project `v1` protocol.
 
-All three reuse the same browser client, WebSocket bridge core, agent profile, RAG tool, phone adapters (ACS, Twilio, and Asterisk), and load probe; the only intentional difference is the upstream. They run as **three separate app instances**, not one shared bridge service. Defaults: `gpt-realtime-mini` (Voice Live), `gpt-realtime-2.1-mini` (Realtime), `gpt-realtime-2.1-mini` (voice agent).
+All three reuse the same browser client, WebSocket bridge core, agent profile, RAG tool, phone adapters (ACS, Twilio, and Asterisk), and load probe. They run as **three separate app instances**, not one shared bridge service. Each browser app marks the active option and shows its configured model and voice. Defaults: `gpt-realtime-mini` (Voice Live), `gpt-realtime-2.1-mini` (Realtime), and `gpt-realtime-2.1-mini` (Foundry). Match the model, voice and settings where supported before attributing a measured difference to a service.
 
 > **Default scenario: call for the weather.** The assistant asks for a five-digit U.S. ZIP code and retrieves live current conditions plus today's and tomorrow's forecast. All three options use the same `get_weather` tool on browser and phone channels. The previous synthetic service desk remains available in `config\support-agent-profile.json`. See [Weather demo](#weather-demo) and [Adapting this pattern to another domain](./docs/01-architecture.md#adapting-this-pattern-to-another-domain).
 
@@ -65,9 +63,9 @@ Weather is retrieved server-side **without a weather API key or search account**
 > **Observations are not forecasts.** Some station fields are not reported and remain `null`, never zero. Observations over three hours old carry a stale flag and notice. Forecasts retain their names and start/end times: an overnight low belongs to "Tonight", not automatically to tomorrow; after the daytime period ends, today's high may no longer be supplied. The agent must state what is available rather than invent a missing reading.
 
 > [!NOTE]
-> **Updating existing deployments:** redeploy the app image for **each** example to include the new handler/profile. For the Foundry voice-agent option, also publish a new agent version from this profile using the existing postprovision hook, and update any `VOICE_AGENT_VERSION` pin to match. Verify your intended tenant/subscription first using the [deployment guide](./docs/03-deployment.md); no deployment or phone-routing change is performed by editing these files. Real call validation is still required. Weather reports are not official observations, severe-weather alerts, or an emergency service.
+> **Updating existing deployments:** publish a new Foundry voice-agent version from the shared profile, redeploy the app to use the GA project route, and set any `VOICE_AGENT_VERSION` pin to the tested version. Conversation storage is now opt-in. Verify your intended tenant and subscription in the [deployment guide](./docs/03-deployment.md), and retest calls before changing routing. Weather reports are not official observations, severe-weather alerts, or an emergency service.
 
-**Keep the support scenario:** set the runtime `AGENT_PROFILE_PATH` to `/app/config/support-agent-profile.json` and publish the Foundry agent from that same profile (`--profile config\support-agent-profile.json`). For local use, select that path in your Python/uvicorn process; `scripts\run-local.ps1` deliberately selects the default weather profile. [Knowledge-base instructions](./docs/10-knowledge-base.md) apply to the alternate support profile, not to weather.
+**Keep the support scenario:** set the runtime `AGENT_PROFILE_PATH` to `/app/config/support-agent-profile.json` and publish the Foundry agent from that same profile (`--profile config\support-agent-profile.json`). For local use, pass `-Profile .\config\support-agent-profile.json` to `scripts\run-local.ps1`. [Knowledge-base instructions](./docs/10-knowledge-base.md) apply to the alternate support profile, not to weather.
 
 ---
 
@@ -81,7 +79,7 @@ Weather is retrieved server-side **without a weather API key or search account**
   <tr>
     <td align="center" width="140"><img src="./docs/assets/icons/speech.svg" width="40" alt="Voice Live"><br><sub><b>Voice Live</b><br>managed models</sub></td>
     <td align="center" width="140"><img src="./docs/assets/icons/azure-openai.svg" width="40" alt="Realtime"><br><sub><b>Realtime</b><br>your deployment</sub></td>
-    <td align="center" width="140"><img src="./docs/assets/icons/foundry-agent-service.svg" width="40" alt="Foundry voice agent"><br><sub><b>Voice agent</b><br>versioned, preview</sub></td>
+    <td align="center" width="140"><img src="./docs/assets/icons/foundry-agent-service.svg" width="40" alt="Foundry voice agent"><br><sub><b>Voice agent</b><br>versioned, project v1</sub></td>
     <td align="center" width="140"><img src="./docs/assets/icons/foundry.svg" width="40" alt="Foundry"><br><sub><b>Foundry</b><br>shared resource</sub></td>
   </tr>
   <tr>
@@ -106,28 +104,31 @@ Weather is retrieved server-side **without a weather API key or search account**
 
 *More diagrams: [phone call flow](./docs/assets/diagrams/03-phone-call-flow.png) ([source](./docs/assets/diagrams/03-phone-call-flow.drawio)) · [deployment and regions](./docs/assets/diagrams/04-deployment-and-regions.png) ([source](./docs/assets/diagrams/04-deployment-and-regions.drawio)).*
 
-| | Voice Live API | Realtime API | Foundry voice agent (preview) |
+| | Voice Live API | Realtime API | Foundry voice agent |
 |---|---|---|---|
 | **Example** | `examples\voice-live-api\` | `examples\realtime-api\` | `examples\foundry-voice-agent\` |
-| **Status** | <img src="./docs/assets/badges/ga.svg" alt="GA"> | <img src="./docs/assets/badges/ga.svg" alt="GA"> | <img src="./docs/assets/badges/public-preview.svg" alt="Public preview"> — not for production |
-| **Where the agent is defined** | In the app (bridge sends instructions + tools each session) | In the app | A **versioned agent** in a Foundry project (instructions, tools, voice, greeting, audio pipeline); app sends **no session config** |
-| **Model** | Managed (`gpt-realtime-mini`, `gpt-realtime-2.1-mini`, …) | Your Global Standard deployment (`gpt-realtime-2.1-mini`, `gpt-realtime-mini`) | Managed (`gpt-realtime-2.1-mini`, `gpt-realtime-mini`, `gpt-realtime`) |
-| **Model deployment?** | **No** | **Yes** | **No** |
-| **What limits capacity** | Per-resource Voice Live limits: 100 new connections/min, ≤120K TPM, ≤60-min sessions | Deployment quota in **capacity units** (gpt-realtime-2.1-mini: 1 unit = 10K TPM + 20 RPM; often 10 units = 100K TPM by default), pooled per subscription + model version | Same per-resource Voice Live limits, plus Agent Service limits (60-min sessions) |
+| **Core realtime status** | <img src="./docs/assets/badges/ga.svg" alt="GA"> | <img src="./docs/assets/badges/ga.svg" alt="GA"> | <img src="./docs/assets/badges/ga.svg" alt="GA"> |
+| **Where the agent is defined** | In the app (bridge sends instructions and tools each session) | In the app | A **versioned agent** in a Foundry project (instructions, tool declarations, voice, greeting, and audio defaults); no startup session override |
+| **Model** | Managed model in this demo | Your Global Standard realtime deployment in this demo | Managed, or compatible `self_deployed` model in the project's Foundry resource |
+| **Model deployment?** | **No** for managed mode | **Yes** | **No** for managed mode; **yes** for self-deployed |
+| **What limits capacity** | Per-resource Voice Live connection, token and session limits | Deployment and subscription quota in capacity units | Voice Live resource/session limits; self-deployed also draws from your deployment quota |
 | **Fails early or under load?** | Under load (throttling) | At deploy time (`InsufficientQuota`) and under load | Under load (throttling) |
-| **How to get more** | Azure support request (raise new connections/min; confirm effective TPM because the documented formula and defaults disagree — see [quota caveat](./docs/06-comparison-one-pager.md#side-by-side-comparison)) | Azure OpenAI quota request; can be refused for versions near retirement | Same as Voice Live |
-| **Model lifecycle** | Service-managed | You manage versions, upgrade policy, and retirement dates | Service-managed; pin behaviour with agent versions |
-| **Wire protocol** | `wss://…/voice-live/realtime?api-version=2026-07-15&model=…` | `wss://…/openai/v1/realtime?model=<deployment>` | `wss://…/api/projects/<project>/agents/<agent>/endpoint/protocols/voice?api-version=2025-11-15-preview` + `Foundry-Features: VoiceAgents=V1Preview` |
+| **How to get more** | Azure support request for new connections/min; [confirm effective token limits](./docs/06-comparison-one-pager.md#capacity--quota-implications-for-a-contact-center) | Azure OpenAI quota request for the target model and deployment type | Same as Voice Live, plus model quota if self-deployed |
+| **Model lifecycle** | Service-managed by default | You manage versions, upgrade policy, and retirement dates | Pin the agent definition; manage model lifecycle yourself if self-deployed |
+| **Wire protocol** | `/voice-live/realtime?api-version=2026-07-15&model=<model>` | `/openai/v1/realtime?model=<deployment>` | `/api/projects/<project>/agents/<agent>/endpoint/protocols/voice?api-version=v1`; optional `agent_version_override` |
 | **Auth** | Entra ID (key locally) | Entra ID (key locally) | **Entra ID only** |
 | **Audio pipeline** | Azure semantic VAD, deep noise suppression, echo cancellation, built-in transcription | Semantic/server VAD, near/far-field noise reduction, transcription needs its own deployment | Same as Voice Live |
 | **Tools / RAG in this demo** | Default: `get_weather` + current time. Optional support profile: `search_knowledge_base` + record lookup. Run by the bridge. | Same | Same functions declared on the agent, run by the bridge |
 | **Phone calls in this demo** | ACS number / Direct Routing, Twilio number or SIP Domain, or Asterisk over WSS (`chan_websocket`) via the shared bridge | Same | Same (Foundry's native Twilio/Teams phone binding exists but is not used, so all three stay aligned) |
-| **Platform extras** | Avatar, BYOM, interim responses | WebRTC client secrets, direct SIP (eastus2/swedencentral), GA schema | Foundry portal, stored transcripts + audio, voice traces, rubric evaluations, agent versioning, native Twilio/Teams Phone, transfer to human |
-| **Choose it when** | You want managed capacity and Azure audio features now, in production | You need direct control of the deployed model and already have quota | You want the agent to be a governed Foundry asset (versions, evaluation, observability) and can accept preview |
+| **Platform extras** | Avatar, direct BYOM, interim responses; verify compatibility | WebRTC client secrets and direct SIP in supported regions | Versioning, optional stored transcript and audio, native Twilio and Teams Phone; check the status of add-ons separately |
+| **Choose it when** | You want Azure audio features and keep the prompt/tools in the app | You already meet requirements or need direct deployment and protocol control | You want versioned voice configuration in Foundry while keeping app-side function logic |
+
+> [!IMPORTANT]
+> Foundry's core realtime voice-agent operations don't require preview opt-in. GPT-Live, inline subagents, post-call delivery, SIP writes and campaigns have separate preview requirements; voice monitoring and evaluation are also preview. See the [feature status table](https://learn.microsoft.com/en-us/azure/foundry/agents/overview#general-availability-and-preview-features).
 
 **Optional support knowledge base:** the alternate support profile uses the same **40 synthetic service-desk articles** through `search_knowledge_base`, backed by Azure AI Search or local `config\knowledge-base.json`. The **30 request records** remain in local `config\sample-data.json`, read by `record_lookup` rather than Search. The default weather profile does not use either dataset. The existing deploy-all wrapper still provisions/loads Search for the comparison; this update does not remove existing infrastructure. See [10 — Knowledge base](./docs/10-knowledge-base.md).
 
-Deeper material: [06 — Voice Live vs Realtime one-pager](./docs/06-comparison-one-pager.md) · [07 — Telephony, RAG, shared endpoint, and quota](./docs/07-telephony-and-shared-endpoint.md) · [09 — Environment variables](./docs/09-environment-variables.md).
+Deeper material: [Migration playbook](./docs/11-migrate-from-realtime.md) · [Comparison](./docs/06-comparison-one-pager.md) · [Telephony and quotas](./docs/07-telephony-and-shared-endpoint.md) · [Environment variables](./docs/09-environment-variables.md).
 
 ### What you provision
 
@@ -263,7 +264,7 @@ azd up
 
 After deployment, open `SERVICE_WEB_URI` from `azd env get-values` in a browser with microphone access.
 
-#### Foundry voice agent example (preview)
+#### Foundry voice agent example
 
 Same steps in `examples\foundry-voice-agent`. `azd up` also creates the agent from `config\agent-profile.json` through the `postprovision` hook. See [its README](./examples/foundry-voice-agent/README.md).
 
@@ -281,8 +282,8 @@ These are the v1 baseline. To change one, update this table and the affected doc
 | 2 | Shared implementation | **Common `shared\static\` and `shared\voiceagent_core\`** | The client, metrics, tool execution, admission control, telephony adapters, and history trimming are identical across all three options. |
 | 3 | Identity | **Managed identity plus `disableLocalAuth: true`** | Demonstrates keyless production posture; API keys are local-only escape hatches when a separate key-enabled resource is used. |
 | 4 | Scale shape | **One replica per app plus app-level admission control** | `MAX_CONCURRENT_SESSIONS` covers all channels on that app only. Browser overflow gets `busy` + `1013`; ACS/Twilio use configured overflow or reject/end the call; Asterisk sends `HANGUP` for dialplan fallback. No built-in human queue. |
-| 5 | Model defaults | **Voice Live `gpt-realtime-mini`; Realtime `gpt-realtime-2.1-mini`; voice agent `gpt-realtime-2.1-mini`** | Voice Live uses its GA Basic mini model by default; Realtime uses the GA mini with published pricing; the voice agent uses the managed 2.1-mini preview path to show agent-mode governance. |
-| 9 | Preview third option <img src="./docs/assets/badges/public-preview.svg" alt="Public preview"> | **Foundry voice agent stores instructions/tools/voice; bridge owns audio and tool execution** | Keeps RAG, telephony, metrics, and the browser harness aligned while showing Foundry portal traces, stored artifacts, agent versions, and evaluations. |
+| 5 | Model defaults | **Voice Live `gpt-realtime-mini`; Realtime `gpt-realtime-2.1-mini`; Foundry `gpt-realtime-2.1-mini`** | Voice Live uses a managed Standard-tier model; Realtime uses a sized deployment; Foundry shows versioned configuration with either managed or self-deployed model ownership. |
+| 9 | Foundry voice agent <img src="./docs/assets/badges/ga.svg" alt="GA"> | **Project owns voice defaults and tool declarations; bridge owns media and function execution** | Keeps RAG, telephony, metrics and browser flow aligned. Places versioning and the optional retention decision with the agent. |
 | 6 | API client | **Raw WebSockets instead of SDKs** | Makes the bridge hooks line-comparable. Use the Voice Live SDK or Realtime WebRTC path for production where appropriate. |
 | 7 | Hosting | **Azure Container Apps with `azd` remote build** | Browser demo deploys with one command, no local Docker daemon required, and ACR remote build keeps the path reproducible. |
 | 8 | Bicep versions | **Pinned to API versions that local Bicep 0.43 builds cleanly** | Current templates use `Microsoft.CognitiveServices/accounts@2025-06-01`, `Microsoft.App/*@2025-07-01`, Log Analytics `2025-02-01`, ACR `2025-11-01`, Managed Identity `2024-11-30`, and role assignments `2022-04-01`. |
@@ -296,7 +297,7 @@ These are the v1 baseline. To change one, update this table and the affected doc
 
 - You need a side-by-side browser voice-agent comparison where app code, UI, tools, and load probe are the same.
 - You want to show the operational difference between a managed Voice Live model, a Realtime API model deployment, and a governed Foundry voice-agent asset.
-- You need a reusable pattern for server-side tools, managed identity, app-side latency metrics, quota-aware admission control, and a preview agent-mode path.
+- You need a reusable pattern for server-side tools, managed identity, app-side latency metrics, quota-aware admission control, or a staged migration to Voice Live or Foundry.
 - You want an `azd` path that can be checked into ADO or GitHub and rebuilt in a clean tenant.
 
 ## When not to use this demo
@@ -325,12 +326,13 @@ All narrative documentation lives under `docs\`. The repo root holds only this R
 | [`docs\03b-manual-deployment.md`](./docs/03b-manual-deployment.md) | Portal and imperative CLI alternative to the IaC path. |
 | [`docs\04-testing.md`](./docs/04-testing.md) | Functional, load, same-model bake-off, and regression test plan. |
 | [`docs\05-troubleshooting.md`](./docs/05-troubleshooting.md) | Symptom-first troubleshooting guide. |
-| [`docs\06-comparison-one-pager.md`](./docs/06-comparison-one-pager.md) | Detailed Voice Live vs. Realtime comparison and decision guide. |
+| [`docs\06-comparison-one-pager.md`](./docs/06-comparison-one-pager.md) | Three-way comparison and downloadable handout. |
 | [`docs\07-telephony-and-shared-endpoint.md`](./docs/07-telephony-and-shared-endpoint.md) | Shared Foundry platform, ACS/Twilio/Asterisk/PBX phone channels, RAG, quota comparison, and the phone test plan. |
 | [`docs\10-knowledge-base.md`](./docs/10-knowledge-base.md) | Synthetic knowledge base (40 articles, 30 request records), `knowledge\` azd project for Azure AI Search, and wiring the examples to it. |
 | `knowledge\` | Infra-only azd project: Azure AI Search + synthetic `knowledge` index (postprovision loads it). |
 | [`docs\09-environment-variables.md`](./docs/09-environment-variables.md) | Every deploy-time and runtime variable, with defaults, scope, and capacity-constraint guidance (`AZURE_APP_LOCATION`). |
-| `examples\foundry-voice-agent\` | Foundry voice agent (preview) example; agent created by `scripts\create-voice-agent.py`. <img src="./docs/assets/badges/public-preview.svg" alt="Public preview"> |
+| [`docs\11-migrate-from-realtime.md`](./docs/11-migrate-from-realtime.md) | Adapter and agent migration steps, call rehearsal, acceptance gates, and rollback. |
+| `examples\foundry-voice-agent\` | Foundry voice agent project `v1`; created by `scripts\create-voice-agent.py`. <img src="./docs/assets/badges/ga.svg" alt="GA"> |
 | `platform\` | Infra-only azd project: one Foundry resource + realtime deployment + project, separate AI Search, optional ACS. |
 | `shared\voiceagent_core\telephony\` | ACS Call Automation, Twilio Media Streams, and Asterisk `chan_websocket` adapters, audio conversion, channel security. |
 | `shared\voiceagent_core\rag.py` | `knowledge_search` tool handler (Azure AI Search or local JSON). |
@@ -426,4 +428,4 @@ The release history for this and later changes is in [CHANGELOG.md](CHANGELOG.md
 
 ---
 
-*Last updated: 2026-11-04*
+*Last updated: 2026-12-01*

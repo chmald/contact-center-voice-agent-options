@@ -22,11 +22,11 @@ Common failure modes for the Voice Live vs. Realtime API vs. Foundry voice-agent
 |---|---|---|
 | <img src="./assets/icons/entra-id.svg" width="24" alt=""/> | **Wrong tenant or subscription** | Ambient `az` / `azd` context drifted: re-run tenant-explicit auth first ([Tenant drift](#tenant-drift)) |
 | <img src="./assets/icons/azure-openai.svg" width="24" alt=""/> | **`InsufficientQuota` on `azd up`** | `REALTIME_DEPLOYMENT_CAPACITY` is in capacity units; lower it to what the `preprovision` hook reports ([Quota and capacity](#quota-and-capacity)) |
-| <img src="./assets/icons/foundry-agent-service.svg" width="24" alt=""/> | **Voice agent closes with `1008`** | Use the default project route, `VOICE_AGENT_ROUTE=project` ([session contract](#foundry-voice-agent-session-contract)) |
+| <img src="./assets/icons/foundry-agent-service.svg" width="24" alt=""/> | **Voice agent closes during setup** | Check the project `v1` route, Entra identity and saved definition ([session contract](#foundry-voice-agent-session-contract)) |
 | <img src="./assets/icons/communication-services.svg" width="24" alt=""/> | **Asterisk call hangs up immediately** | Check `wss://` with SNI, the secret and `TELEPHONY_PROVIDERS` ([Asterisk channel](#asterisk-channel)) |
 
 > [!NOTE]
-> The Foundry voice agent is ![Public preview](./assets/badges/public-preview.svg) and Voice Live and Realtime are ![GA](./assets/badges/ga.svg) per the demo's own status tables, so preview behaviour can differ by region and over time. The fixes here come from the repo's changelog and code; the 2026-09-29 live runs are listed in [04 - Testing](./04-testing.md#live-validation).
+> Core Foundry voice-agent, Voice Live and Realtime operations are ![GA](./assets/badges/ga.svg). Historical preview results are not evidence for the revised route; see [04 — Testing](./04-testing.md#live-validation). Preview add-ons have separate requirements.
 
 ## Decision tree
 
@@ -69,7 +69,7 @@ The tree has six pages. Page 1 routes you to the page that matches your symptom:
 | <img src="./assets/icons/communication-services.svg" width="20" alt="Asterisk"/> | Asterisk log: `res_http_websocket.c: Unable to retrieve HTTP status line` / `Bad status line` with a `ws://<app-fqdn>/...` uri | Plain `ws://` straight to Container Apps (port 80) sends the password unencrypted over the internet and is often blocked or mangled by proxies and ISPs, so no HTTP response comes back. The app requires `allowInsecure: false` anyway | Use `wss://<app-fqdn>/...` (Asterisk with SNI), or the local TLS proxy (`ws://127.0.0.1:8081/...` to stunnel). Never plain `ws://` to the internet | [Asterisk channel](#asterisk-channel) |
 | <img src="./assets/icons/communication-services.svg" width="20" alt="Asterisk"/> | Asterisk log: `Problem setting up ssl connection ... Connection reset by peer` / `Unable to set up ssl connection with peer '<ip>:443'` | Azure Container Apps ingress resets TLS handshakes that carry **no SNI** (verified: same reset without SNI, success with it). The Asterisk build is not sending the hostname in the TLS hello, or a proxy/TLS-inspection device in between strips it | On the Asterisk host compare `openssl s_client -connect <fqdn>:443 -servername <fqdn>` (should work) with `-noservername` (resets). Upgrade to a stock Asterisk release that includes commit 8e119a72 (SNI on client TLS, April 2024), remove `proxy_host` if set, or use the local TLS proxy workaround in [Asterisk channel](#asterisk-channel) | [Asterisk channel](#asterisk-channel) |
 | <img src="./assets/icons/communication-services.svg" width="20" alt="Asterisk"/> | Asterisk CEL shows the `WebSocket/<client>` channel `CHAN_START` then `HANGUP` in the same second, no `ANSWER`, and **nothing** in the app log | The connection never reached the app. Most often the `uri` in `websocket_client.conf` still has the **old hostname** after `azd down` + `azd up` (a new Container Apps environment gets a new domain, e.g. `<app>.<random-words>.<region>.azurecontainerapps.io`); otherwise DNS, outbound 443, or TLS trust on the Asterisk host | Re-run `./scripts/enable-telephony.ps1 -Example <x> -WriteAsteriskConfig`, replace the section in `websocket_client.conf`, `module reload res_websocket_client.so`; check `asterisk -rvvv` output during a call for the connect error | [Asterisk channel](#asterisk-channel) |
-| <img src="./assets/icons/communication-services.svg" width="20" alt="Asterisk"/> | Asterisk shows `MEDIA_START` then `HANGUP`; app log `phone_session_failed ... HTTP 404` | The app reached Asterisk fine but could not open the **upstream** session. For the voice agent, the voice route answers "Project not found" / `agent_not_found` although the agents API lists the agent (seen after deleting and recreating the Foundry resource and project with the same names) | Probe the upstream alone: `python scripts\probe-voice-agent.py --route project`. If it 404s, publish a new agent version (`azd hooks run postprovision`) and retry; if it still 404s, recreate the project under a new name (`VOICE_AGENT_PROJECT_NAME`) or wait for propagation | [Asterisk channel](#asterisk-channel) |
+| <img src="./assets/icons/communication-services.svg" width="20" alt="Asterisk"/> | Asterisk shows `MEDIA_START` then `HANGUP`; app log `phone_session_failed ... HTTP 404` | The app reached Asterisk but could not open the upstream voice session | Run the [Foundry probe](#foundry-voice-agent-session-contract) for the active endpoint, project, name and version; resolve the upstream 404 before changing the phone route | [Asterisk channel](#asterisk-channel) |
 | <img src="./assets/icons/communication-services.svg" width="20" alt="Asterisk"/> | Asterisk `Dial(WebSocket/...)` fails immediately: `Unable to create channel of type 'WebSocket'` | `chan_websocket` not loaded or Asterisk too old | Asterisk 20.16+/21.11+/22.6+/23; `module load chan_websocket.so` | [Asterisk channel](#asterisk-channel) |
 | <img src="./assets/icons/communication-services.svg" width="20" alt="Asterisk"/> | Asterisk log or `probe-asterisk.py` shows HTTP 403 | Password in `websocket_client.conf` doesn't match `ASTERISK_WEBSOCKET_SECRET` | Re-run `enable-telephony.ps1 -WriteAsteriskConfig` and copy the file; reload `res_websocket_client.so` | [Asterisk channel](#asterisk-channel) |
 | <img src="./assets/icons/communication-services.svg" width="20" alt="Asterisk"/> | Asterisk connect fails with HTTP 404 | `asterisk` not in `TELEPHONY_PROVIDERS`, so the route isn't mounted | `enable-telephony.ps1 -Providers asterisk`, then `azd provision` | [Asterisk channel](#asterisk-channel) |
@@ -82,15 +82,15 @@ The tree has six pages. Page 1 routes you to the page that matches your symptom:
 | <img src="./assets/icons/foundry-agent-service.svg" width="20" alt="Foundry Agent Service"/> | Foundry voice-agent `postprovision` hook fails | Missing `azure-ai-projects`, deploying user lacks Foundry User, or project endpoint is wrong | Install `scripts\requirements-agent.txt`, verify Foundry User, and check `VOICE_AGENT_PROJECT_ENDPOINT` | [Foundry voice-agent postprovision](#foundry-voice-agent-postprovision) |
 | <img src="./assets/icons/foundry-agent-service.svg" width="20" alt="Foundry Agent Service"/> | Agent closes on connect or is not found | `VOICE_AGENT_NAME`, `VOICE_AGENT_PROJECT`, or `VOICE_AGENT_VERSION` does not match a published agent | Re-run `azd hooks run postprovision` and verify env values | [Foundry voice-agent connection](#foundry-voice-agent-connection) |
 | <img src="./assets/icons/foundry-agent-service.svg" width="20" alt="Foundry Agent Service"/> | Key auth rejected in agent mode | Agent mode supports Entra ID only | Remove API-key env vars and use managed identity/local Azure login | [Foundry voice-agent connection](#foundry-voice-agent-connection) |
-| <img src="./assets/icons/foundry-agent-service.svg" width="20" alt="Foundry Agent Service"/> | Voice agent session connects, shows errors, then disconnects (close `1008`, "Session configuration failed after 5 attempts ... invalid_session_update_message") | App is on the older Voice Live agent-mode route, which fails server-side for `kind: voice` agents | Use the default `VOICE_AGENT_ROUTE=project` (Foundry portal sample route); diagnose with `python scripts\probe-voice-agent.py --route project` | [Foundry voice-agent session contract](#foundry-voice-agent-session-contract) |
-| <img src="./assets/icons/foundry-agent-service.svg" width="20" alt="Foundry Agent Service"/> | `Overriding instructions in response.create is not supported with Agent service` or agent-mode `session.update` rejected | Bridge sent a greeting with `instructions` or session config the agent owns | Use the current bridge (no greeting override, no `session.update` by default); keep `VOICE_AGENT_SEND_SESSION_CONFIG` unset; re-run `azd hooks run postprovision` so the agent carries the greeting | [Foundry voice-agent session contract](#foundry-voice-agent-session-contract) |
+| <img src="./assets/icons/foundry-agent-service.svg" width="20" alt="Foundry Agent Service"/> | Voice agent closes with a configuration or upgrade error | Older route/header, invalid agent version, identity or incompatible saved definition | Use the current project `v1` bridge and run `python scripts\probe-voice-agent.py` | [Foundry voice-agent session contract](#foundry-voice-agent-session-contract) |
+| <img src="./assets/icons/foundry-agent-service.svg" width="20" alt="Foundry Agent Service"/> | Copied `session.update` or greeting with `instructions` is rejected | Client sent configuration the agent owns | Use the saved defaults with no startup override; republish the agent for greeting or profile changes | [Foundry voice-agent session contract](#foundry-voice-agent-session-contract) |
 | <img src="./assets/icons/speech.svg" width="20" alt="Voice Live"/> | Voice Live and voice agent throttle each other | Shared platform uses one Foundry resource for both managed-model options | Run them one at a time or use separate resources for capacity tests | [Voice Live service limits](#voice-live-service-limits) |
 | <img src="./assets/icons/azure-devops.svg" width="20" alt="azd"/> | `azd` reports hook path escaping project root | Hook points outside the example directory | Use the in-project wrapper hooks under `examples\*\hooks\` | [azd hook wrapper paths](#azd-hook-wrapper-paths) |
 | <img src="./assets/icons/azure-openai.svg" width="20" alt="Azure OpenAI"/> | Realtime rejects `api-version` or `OpenAI-Beta` | Preview/beta endpoint pattern was used | Use `/openai/v1/realtime?model=<deployment>` and no beta header | [Realtime API session contract](#realtime-api-session-contract) |
 | <img src="./assets/icons/azure-openai.svg" width="20" alt="Azure OpenAI"/> | `conversation_already_has_active_response` | Follow-up `response.create` sent before function-call `response.done` | Keep the tested bridge sequencing | [Tool-call response sequencing](#tool-call-response-sequencing) |
 | <img src="./assets/icons/monitor.svg" width="20" alt="Monitor"/> | Long pauses under load before errors | TPM ceiling or capacity saturation | Reduce tokens per call, lower concurrency, raise quota or capacity | [Load latency and 429s](#load-latency-and-429s) |
 | <img src="./assets/icons/azure-openai.svg" width="20" alt="Azure OpenAI"/> | 429s | Quota or RPM/TPM limit exceeded | Lower concurrency, lower tokens per turn, or request quota | [Load latency and 429s](#load-latency-and-429s) |
-| <img src="./assets/icons/speech.svg" width="20" alt="Voice Live"/> | Voice Live fails at high connection rates | Voice Live service limits reached | Size against 100 new connections per minute, 120K TPM, and 60-minute session cap | [Voice Live service limits](#voice-live-service-limits) |
+| <img src="./assets/icons/speech.svg" width="20" alt="Voice Live"/> | Voice Live fails at high connection rates | Voice Live service limits reached | Confirm effective token and connection limits, and check the session cap | [Voice Live service limits](#voice-live-service-limits) |
 | <img src="./assets/icons/container-apps.svg" width="20" alt="Container Apps"/> | Browser shows `busy` | Admission control cap reached | Raise `MAX_CONCURRENT_SESSIONS` or reduce concurrent sessions | [Admission control busy](#admission-control-busy) |
 | <img src="./assets/icons/dev-console.svg" width="20" alt="Browser"/> | No audio in browser | Mic permission, non-secure origin, or AudioContext issue | Use HTTPS or localhost, allow mic, restart audio session | [Browser audio](#browser-audio) |
 | <img src="./assets/icons/dev-console.svg" width="20" alt="Browser"/> | Echo or feedback | Speaker audio re-enters microphone | Use headset, Voice Live echo cancellation, or Realtime `far_field` | [Echo feedback](#echo-feedback) |
@@ -393,12 +393,12 @@ Default S0 Voice Live limits to size against:
 | Limit | Default |
 |---|---:|
 | New connections per minute | 100 |
-| Tokens per minute | 120,000 |
+| Tokens per minute | Confirm the effective limit for the resource |
 | Maximum session length | 60 minutes |
 
 Only new-connections-per-minute is directly adjustable; TPM rises with that service limit. Voice Live removes customer model deployment management, but it does not remove the need to size high-concurrency workloads.
 
-If the workload needs 20 concurrent calls at roughly 80K TPM each, the implied total is about 1.6M TPM. That is far above the default 120K TPM limit and requires a quota plan or multiple resources.
+Measure TPM per call and multiply by target concurrency with headroom. Compare with the [effective resource limits](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/speech-services-quotas-and-limits#voice-live-quotas-and-limits-per-resource) before increasing the app's admission cap.
 
 ---
 
@@ -473,7 +473,7 @@ Then redo the TPM and service-limit math.
 - Leave `VOICE_AGENT_VERSION` empty to use latest while troubleshooting.
 - Do not set API keys for agent mode; it is Entra ID only.
 - Re-run `azd hooks run postprovision` if the agent was renamed or the profile changed.
-- Re-check regional support for both Agent Service voice agents and Voice Live; the demo regions are candidates, not a live guarantee for preview.
+- Re-check regional support for the agent, model, voice and channel. For `self_deployed`, confirm the deployment name is present and compatible in the project's Foundry resource.
 
 ---
 
@@ -487,15 +487,19 @@ Then redo the TPM and service-limit math.
 
 **Cause and fix**
 
-The Foundry voice agent owns instructions, function tools, voice, the greeting, the audio pipeline (Azure semantic VAD, deep noise suppression, echo cancellation, transcription), and storage. Agent Service rejects `response.create` with `instructions`, so the bridge never sends the greeting itself; `scripts\create-voice-agent.py` stores it as a `template` greeting on the agent. By default the bridge also sends **no** `session.update` (matching the Foundry portal sample) and waits for `session.created`. Fix: redeploy the current bridge and re-run `azd hooks run postprovision` to publish an agent version with the greeting and audio settings. `VOICE_AGENT_SEND_SESSION_CONFIG=true` re-enables an audio-only `session.update` for experiments. If you connect the app to an agent created in the portal, its greeting and audio settings come from the portal configuration.
+The Foundry voice agent owns instructions, declared functions, voice, greeting, audio defaults and optional storage. The bridge waits for `session.created` and sends no startup `session.update` or greeting. Redeploy the current bridge and republish the agent with the intended greeting and PCM16 24 kHz mono in both directions. Check any `VOICE_AGENT_VERSION` pin before trying the new version.
 
-**Route check (verified 2026-09-29).** The default route is the Foundry portal sample's `/api/projects/<project>/agents/<agent>/endpoint/protocols/voice?api-version=2025-11-15-preview` with `Foundry-Features: VoiceAgents=V1Preview`: session starts, the agent greets, calls `search_knowledge_base`, and answers. The older `/voice-live/realtime?agent-name=…&agent-project-name=…` route (`VOICE_AGENT_ROUTE=voice-live`) returns `session.created` and then five `invalid_session_update_message` errors and closes with `1008` even when the client sends nothing. To see exactly what the service returns without the browser or phone path:
+**Route check.** The current app uses `/api/projects/<project>/agents/<agent>/endpoint/protocols/voice?api-version=v1`, with Entra only and no preview opt-in. The older Voice Live agent-name route is for a different agent integration. To check the project `v1` handshake without the browser or phone path, verify your CLI tenant/subscription per [Phase 0](./03-deployment.md#phase-0--authenticate-to-the-right-tenant), then use the Foundry example's provisioned values:
 
 ```powershell
-$env:VOICE_AGENT_ENDPOINT = (azd env get-value VOICE_AGENT_ENDPOINT)
-python scripts\probe-voice-agent.py --route project --text "What are your support hours?"
-python scripts\probe-voice-agent.py --route voice-live
+# Run from examples\foundry-voice-agent.
+$endpoint = azd env get-value VOICE_AGENT_ENDPOINT
+$project = azd env get-value VOICE_AGENT_PROJECT
+$agent = azd env get-value VOICE_AGENT_NAME
+python ..\..\scripts\probe-voice-agent.py --endpoint $endpoint --project $project --agent $agent
 ```
+
+Add `--version <tested-version>` to check a pin. The probe observes the handshake and event stream, but never executes tools; use the browser for a complete function turn.
 
 ---
 
@@ -762,7 +766,7 @@ Where to raise it:
 
 - Azure support ticket for persistent service failures, quota denials, regional capacity issues, or unexpected 401/403 after verified RBAC propagation.
 - Azure OpenAI quota request form for Realtime API capacity increases.
-- Voice Live quota increase request through Azure support for new-connections-per-minute increases; this also covers the Foundry voice agent because it uses Voice Live agent mode.
+- Voice Live quota increase request through Azure support for new-connections-per-minute increases; this also covers Foundry voice agents' Voice Live resource limits.
 - Repo issue or code review for reproducible bridge, UI, or deployment-script bugs with a minimal failing command and the probe JSON attached.
 
 > [!TIP]
@@ -772,4 +776,4 @@ Where to raise it:
 
 Next: [06 - Voice Live vs Realtime comparison](./06-comparison-one-pager.md) →
 
-*Last updated: 2026-10-02*
+*Last updated: 2026-12-01*

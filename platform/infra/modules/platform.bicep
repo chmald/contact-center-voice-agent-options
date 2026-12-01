@@ -66,7 +66,7 @@ resource foundry 'Microsoft.CognitiveServices/accounts@2025-06-01' = {
   }
 }
 
-// Holds the Foundry voice agent (preview) so all three examples run on this one endpoint.
+// Holds the Foundry voice agent alongside the model used by the Realtime example.
 resource project 'Microsoft.CognitiveServices/accounts/projects@2025-06-01' = {
   parent: foundry
   name: projectName

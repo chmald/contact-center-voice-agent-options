@@ -121,7 +121,7 @@ function global:Invoke-RestMethod {
     $global:Calls.Add(@{ Tool='http'; Uri=$Uri })
     if ($Uri.EndsWith('/healthz')) { return @{status='ok'} }
     $name = ([uri]$Uri).Host.Split('.')[0]
-    $api = if ($name.EndsWith('-vl')) {'Voice Live API'} elseif ($name.EndsWith('-rt')) {'Realtime API'} else {'Foundry Voice Agent (preview)'}
+    $api = if ($name.EndsWith('-vl')) {'Voice Live API'} elseif ($name.EndsWith('-rt')) {'Realtime API'} else {'Foundry Voice Agent'}
     return @{api=$api; knowledge=$(if($global:BadHealth){'local'}else{'azure-ai-search:knowledge'}); telephony=@($global:Values[$name].TELEPHONY_PROVIDERS.Split(',', [StringSplitOptions]::RemoveEmptyEntries))}
 }
 

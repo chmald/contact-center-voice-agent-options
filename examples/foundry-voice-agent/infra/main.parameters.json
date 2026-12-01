@@ -20,6 +20,12 @@
     "voiceAgentModel": {
       "value": "${VOICE_AGENT_MODEL=gpt-realtime-2.1-mini}"
     },
+    "voiceAgentModelType": {
+      "value": "${VOICE_AGENT_MODEL_TYPE=managed}"
+    },
+    "voiceAgentVersion": {
+      "value": "${VOICE_AGENT_VERSION=}"
+    },
     "voiceAgentVoice": {
       "value": "${VOICE_AGENT_VOICE=en-US-Ava:DragonHDLatestNeural}"
     },

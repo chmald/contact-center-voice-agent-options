@@ -1,6 +1,6 @@
 [README](../README.md) › [docs index](./00-reproduce-this-demo.md) › 06 Comparison
 
-# Azure AI Voice Live API vs Azure OpenAI GPT Realtime API (GA deep dive)
+# Voice agent comparison: Realtime, Voice Live and Foundry
 
 <p>
 <img src="./assets/icons/speech.svg" width="40" alt="Azure AI Voice Live"/>&nbsp;
@@ -13,18 +13,18 @@
 
 ![version](./assets/badges/version.svg) ![GA](./assets/badges/ga.svg) ![Public preview](./assets/badges/public-preview.svg) ![Static only](./assets/badges/static-only.svg)
 
-**Bottom line:** this page is the two-GA-API deep dive. The repo now also includes a third option, a Foundry voice agent public preview; use the root README for the full three-way decision table. Same model family, same browser app, same Python bridge pattern — the practical difference is who manages model deployment, capacity/quota, voice/audio processing, and lifecycle risk.
+**Bottom line:** the three core voice paths are generally available. Choose by what you want to own: the realtime model deployment, the app's speech and session configuration, or a versioned Foundry voice-agent definition.
 
-This page keeps the comparison intentionally narrow: two GA browser voice agents, both deployed to Azure Container Apps, both using managed identity, the same web client, the same shared Python core, and the same reusable agent profile. The only intentional differences are the upstream realtime API bridge and the infrastructure required to provision that API. It is written for the architect choosing between the two GA APIs and for anyone sharing the comparison with stakeholders.
+This comparison is for architects selecting a voice stack and teams migrating an existing Azure OpenAI Realtime app. The examples share one browser UI, FastAPI core, tools, audio format and measurement harness, but run as separate apps. Use the [migration playbook](./11-migrate-from-realtime.md) for field mappings, a scripted call and cutover checks.
 
 ## At a glance
 
 | | Question | One-line answer |
 |---|---|---|
-| <img src="./assets/icons/speech.svg" width="24" alt=""/> | **Who manages the model?** | Voice Live: the service (no deployment). Realtime: you, via a Global Standard deployment |
-| <img src="./assets/icons/monitor.svg" width="24" alt=""/> | **What limits capacity?** | Voice Live: per-resource limits (100 new connections/min, <=120K TPM, <=60-minute sessions). Realtime: deployment quota in capacity units |
-| <img src="./assets/icons/code.svg" width="24" alt=""/> | **What changes in code?** | The URL, token scope, and session schema; everything else is the shared bridge ([What changes in the code](#what-changes-in-the-code)) |
-| <img src="./assets/icons/foundry-agent-service.svg" width="24" alt=""/> | **And the third option?** | Foundry voice agent, ![Public preview](./assets/badges/public-preview.svg): same Voice Live limits, agent owned by a Foundry project ([Third option](#third-option-foundry-voice-agent-public-preview)) |
+| <img src="./assets/icons/speech.svg" width="24" alt=""/> | **Who manages the model?** | Realtime: you, through a model deployment. Voice Live: managed model by default. Foundry: managed or compatible self-deployed model. |
+| <img src="./assets/icons/monitor.svg" width="24" alt=""/> | **What limits capacity?** | Realtime: model and deployment quota. Voice Live and Foundry voice agents: Voice Live resource/session limits; self-deployed model quota also applies. |
+| <img src="./assets/icons/code.svg" width="24" alt=""/> | **What changes in code?** | Change the upstream connection and session setup; keep the browser, app audio format and function handlers ([code changes](#what-changes-in-the-code)). |
+| <img src="./assets/icons/foundry-agent-service.svg" width="24" alt=""/> | **What is generally available?** | ![GA](./assets/badges/ga.svg) Foundry's core realtime voice-agent operations use `v1`. Other capabilities have [separate release stages](https://learn.microsoft.com/en-us/azure/foundry/agents/overview#general-availability-and-preview-features). |
 
 [![Voice Live API vs GPT Realtime API: side-by-side comparison with a recommendation](./assets/voice-live-vs-realtime-comparison.png)](./assets/voice-live-vs-realtime-comparison.png)
 
@@ -35,39 +35,34 @@ This page keeps the comparison intentionally narrow: two GA browser voice agents
 
 ## Which should I use?
 
-For production today, choose between these two GA API paths. Consider the Foundry voice agent preview only when you want to demonstrate governed agent assets, versions, traces, stored transcripts/audio, and evaluations, and can accept preview limitations.
-
-| Use Voice Live API when... | Use Realtime API when... | Foundry voice agent ![Public preview](./assets/badges/public-preview.svg) when... |
-|---|---|---|
-| You want managed realtime models with no model deployment resource to create. | You need direct control of the deployed model version, deployment name, and upgrade behavior. | You want the agent definition to live as a versioned Foundry asset instead of app-only config. |
-| You prefer per-resource Voice Live limits over per-model Azure OpenAI deployment quota management. | You already have Azure OpenAI realtime quota, know the target region, and want to allocate deployment capacity yourself. | You can accept public preview and do not need it to be production-ready yet. |
-| You need Azure neural, HD, or custom voices, plus OpenAI voices. | You need the GA nested Realtime session schema and the OpenAI voice set. | You want Foundry portal traces, stored transcripts/audio, and evaluation hooks. |
-| You want built-in Azure semantic VAD, deep noise suppression, server echo cancellation, and built-in input transcription. | You want WebRTC ephemeral tokens or direct SIP transport on the Realtime API surface. | You are comfortable with Voice Live per-resource limits and no Azure OpenAI deployment quota. |
-| You want Avatar, BYOM, or Foundry Agent Service agent mode from the same Voice Live surface. | You are staying close to an existing Realtime API contact-center implementation and want the smallest upstream contract delta. | You want native Twilio/Teams Phone binding and transfer-to-human options available later, though this demo keeps telephony on the shared bridge. |
-| You are comfortable requesting a Voice Live new-connections/min increase when concurrency requires it. | You are comfortable managing lifecycle dates, quota requests, regional capacity, and the fact that PTU is not offered for realtime models. | You will re-run the postprovision hook after profile edits to publish a new agent version. |
+| Requirement | Azure OpenAI Realtime | Voice Live API (model mode) | Foundry voice agent |
+|---|---|---|---|
+| Configuration ownership | App owns deployment selection, prompts, tools and session settings. | App owns prompts, tools and session settings; service manages the default model. | Project owns the versioned prompt, greeting, audio defaults and tool declarations. The app still executes client functions. |
+| Model ownership | Customer-deployed realtime model. | Service-managed by default; direct BYOM is a separate configuration. | Service-managed or `self_deployed` on an eligible deployment in the Foundry resource. |
+| Audio | OpenAI voice set; semantic/server VAD and near/far-field noise reduction. | Azure or OpenAI voices; Azure VAD, echo cancellation, noise suppression and built-in transcription options depend on model. | Voice Live audio options compatible with the selected model, saved as agent defaults. |
+| Transport | Server WebSocket shown; direct browser WebRTC and Realtime SIP are separate paths. | Server WebSocket shown; do not assume Realtime WebRTC/SIP credentials or plumbing carry over. | Project WebSocket shown. Foundry offers native Twilio and Teams Phone extensibility separately; the demo uses shared phone adapters instead. |
+| **Recommendation** | **Stay** if your application meets requirements and you want to manage deployment and protocol directly. | **Change the adapter** if you need Azure speech features but want configuration in your app. | **Move the definition** if you need controlled agent versions, without rewriting the client tool backend. |
 
 
-## <img src="./assets/icons/foundry-agent-service.svg" width="28" alt=""/> Third option: Foundry voice agent (public preview)
+## <img src="./assets/icons/foundry-agent-service.svg" width="28" alt=""/> Foundry voice agent
 
-![Public preview](./assets/badges/public-preview.svg)
+![GA: core realtime voice agent](./assets/badges/ga.svg)
 
 | | Aspect | Foundry voice agent (`examples\foundry-voice-agent\`) |
 |---|---|---|
-| <img src="./assets/icons/foundry-agent-service.svg" width="24" alt=""/> | Kind | ![Public preview](./assets/badges/public-preview.svg) Foundry Agent Service voice agent (`kind: voice`) built on Voice Live |
-| <img src="./assets/icons/speech.svg" width="24" alt=""/> | Route | `wss://<foundry>.services.ai.azure.com/api/projects/<project>/agents/<agent>/endpoint/protocols/voice?api-version=2025-11-15-preview` with `Foundry-Features: VoiceAgents=V1Preview` |
+| <img src="./assets/icons/foundry-agent-service.svg" width="24" alt=""/> | Kind | ![GA](./assets/badges/ga.svg) Foundry voice agent (`kind: voice`, `sub_protocol: realtime`) built on Voice Live |
+| <img src="./assets/icons/speech.svg" width="24" alt=""/> | Route | `wss://<foundry>.services.ai.azure.com/api/projects/<project>/agents/<agent>/endpoint/protocols/voice?api-version=v1`; optional `agent_version_override` to pin the version |
 | <img src="./assets/icons/entra-id.svg" width="24" alt=""/> | Auth | Entra ID only |
-| <img src="./assets/icons/foundry-models.svg" width="24" alt=""/> | Model | Managed model default `gpt-realtime-2.1-mini` |
-| <img src="./assets/icons/code.svg" width="24" alt=""/> | Bridge behavior | Sends no session config (Agent Service rejects per-response instruction overrides); tools still run through the shared `ToolRegistry` |
+| <img src="./assets/icons/foundry-models.svg" width="24" alt=""/> | Model | Managed `gpt-realtime-2.1-mini` by default; optional `self_deployed` uses a compatible existing deployment |
+| <img src="./assets/icons/code.svg" width="24" alt=""/> | Bridge behavior | Uses saved definition with no startup `session.update`. Streams `response.output_audio.*`, as on Realtime v1. The shared `ToolRegistry` still executes client functions. |
 
-The third example, `examples\foundry-voice-agent\`, is a Foundry Agent Service voice agent (`kind: voice`) built on Voice Live. It uses the Foundry portal sample's route `wss://<foundry>.services.ai.azure.com/api/projects/<project>/agents/<agent>/endpoint/protocols/voice?api-version=2025-11-15-preview` with `Foundry-Features: VoiceAgents=V1Preview`, Entra ID only, and a managed model default of `gpt-realtime-2.1-mini`. The agent owns instructions, function-tool declarations, voice, greeting, audio pipeline, `store: true`, and versions in a Foundry project; the bridge sends no session config (Agent Service rejects per-response instruction overrides) and still executes tools through the shared `ToolRegistry`, so RAG behavior stays aligned.
-
-Capacity-wise, it behaves like Voice Live for this demo: no model deployment and no Azure OpenAI quota, but it shares the resource's Voice Live new-connection and TPM limits when run on the shared platform. Treat it as a preview governance/observability option, not a production replacement for the two GA API paths.
+The [Foundry example](../examples/foundry-voice-agent/README.md) creates a version through the stable Projects SDK. The demo leaves conversation storage off by default. If you opt into persistence, review the [audio and transcript storage settings](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/configure-voice-agent) and your retention requirements. Managed mode uses Voice Live limits rather than your own model deployment quota; self-deployed adds your deployment's limits.
 
 > [!WARNING]
-> The voice agent is public preview. Do not treat it as a production replacement for the two GA API paths.
+> ![Public preview](./assets/badges/public-preview.svg) The core realtime route needs no preview header. GPT-Live, inline subagents, post-call delivery, SIP writes and campaigns have separate preview requirements. Voice monitoring and evaluation are also preview. See the [feature matrix](https://learn.microsoft.com/en-us/azure/foundry/agents/overview#general-availability-and-preview-features).
 
 > [!NOTE]
-> [`assets/comparison-one-pager.pdf`](./assets/comparison-one-pager.pdf) is a concise, one-page export of [`assets/comparison-one-pager.html`](./assets/comparison-one-pager.html), not a reproduction of this longer Markdown deep dive. The HTML/PDF intentionally compare the two GA APIs with a preview callout for the third option. Regenerate from the repo root with `pwsh scripts\export-comparison.ps1` (Microsoft Edge). The print copy disables navigation links to avoid embedding local file paths; the HTML keeps its links.
+> [Download the one-page comparison](./assets/comparison-one-pager.pdf) or open the [HTML version](./assets/comparison-one-pager.html). Both compare all three paths. Regenerate the PDF with `pwsh scripts\export-comparison.ps1` (Microsoft Edge); the print copy omits local links.
 
 ## Side-by-side comparison
 
@@ -78,11 +73,11 @@ Capacity-wise, it behaves like Voice Live for this demo: no model deployment and
 | Service, status, API version | Azure AI Speech Voice Live API ![GA](./assets/badges/ga.svg); GA default `api-version=2026-07-15`. | Azure OpenAI GPT Realtime API GA `/openai/v1` ![GA](./assets/badges/ga.svg); no date-based `api-version`. |
 | Endpoint | `wss://<foundry>.services.ai.azure.com/voice-live/realtime?api-version=2026-07-15&model=<model>`; `cognitiveservices.azure.com` host also works. | `wss://<resource>.openai.azure.com/openai/v1/realtime?model=<deployment>`; `model` is the Azure deployment name. |
 | What you provision | Standalone: own `Microsoft.CognitiveServices/accounts` kind `AIServices`, S0, custom subdomain, local auth disabled, and a Foundry project; no model deployment. Shared: reuse platform resource/project. | Standalone: same resource/project shape plus `Microsoft.CognitiveServices/accounts/deployments` for the realtime model. Shared: reuse platform resource/project/deployment. |
-| Model selection | Query string `model=<model>`; Voice Live manages the backing model. The demo's voice agent defaults to the project-scoped route described above; BYOM adds `profile=<mode>`. | Bicep creates a Global Standard deployment with `model.name`, `model.version`, `sku.capacity`, `versionUpgradeOption`, and `raiPolicyName`. |
-| Models and lifecycle | Demo default `gpt-realtime-mini` is GA and Basic tier; `gpt-realtime-2.1-mini` is supported but preview in Voice Live.[4] Lifecycle is service-managed; re-check model and region tables before use. | Demo default `gpt-realtime-2.1-mini` version `2026-07-07` is GA and retires `2027-06-25`; `gpt-realtime-mini` version `2025-12-15` is GA but has conflicting retirement rows, so plan to the earlier listed date.[1] |
-| Capacity and limits | **Not a deployment** — no Azure OpenAI deployment quota. Per S0 resource: <=120K TPM, 100 new connections/min, <=60-minute sessions. New-connections/min is adjustable by Azure support request; TPM rises with it (TPM = NCPM x 4,000; Learn's table and example disagree — confirm the effective TPM).[6] | Deployment TPM/RPM quota per model + version, moving to a subscription-level Global Standard pool across regions; documented default for base `gpt-realtime` is 100K TPM / 200 RPM. Request quota with the Azure OpenAI quota form. No PTU for realtime; regional capacity is constrained; new quota can be refused for versions near retirement. |
-| Scaling to N concurrent calls | Still requires sizing: per-call p90 TPM x concurrency must fit resource limits or be handled by support increase / multiple resources. Voice Live shifts capacity management; it does not make capacity limitless. | Still requires sizing: per-call p90 TPM x concurrency must fit approved subscription quota and deployment capacity. Insufficient quota can fail provisioning or create latency before 429s. Realtime capacity is set in capacity units (`gpt-realtime-2.1-mini`: 10K TPM + 20 RPM per unit; default quota often 10 units = 100K TPM).[3] |
-| Regions | `gpt-realtime-mini` confirmed in `centralus`, `eastus2`, `swedencentral`, `westus2`; 25+ Voice Live regions overall, model coverage varies. | Global Standard realtime regions: `canadacentral`, `centralus`, `eastus2`, `francecentral`, `swedencentral`, `southindia`. Data Zone Standard has pricing meters but no region rows in the region matrix.[5] |
+| Model selection | Query string `model=<managed-model>` for this demo. Direct BYOM uses a different profile and resource setup. | Bicep creates a Global Standard deployment with `model.name`, `model.version`, `sku.capacity`, `versionUpgradeOption`, and `raiPolicyName`. |
+| Models and lifecycle | Demo default `gpt-realtime-mini` and `gpt-realtime-2.1-mini` are both listed in the [Voice Live Standard tier](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/voice-live#supported-models-and-regions). Re-check model, region and features. | Demo default `gpt-realtime-2.1-mini` version `2026-07-07` retires **2027-07-31** per the [model retirement schedule](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule). |
+| Capacity and limits | No model deployment quota with managed models. S0 lists 100 new connections/min and up to 60 minutes per session. The connection limit affects the token limit; check effective tokens/minute for the resource before quoting a capacity. | Check the subscription/region/deployment type quota and the deployment's TPM/RPM. Requests can fail when quota or regional capacity is insufficient. |
+| Scaling to N concurrent calls | Measure per-call p90 tokens/minute and connection bursts. Request a limit increase from support when needed. Foundry voice agents on the same resource count against the Voice Live limits. | Measure per-call p90 tokens/minute and compare with approved deployment capacity. The September reference deployment granted 10K TPM and 20 RPM per capacity unit of `gpt-realtime-2.1-mini`; check your actual deployment. |
+| Regions | Confirm the selected voice model, feature and data-processing scope in the [Voice Live region matrix](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/regions?tabs=voice-live#regions). | Confirm the deployment SKU, exact model/version and capacity in the target Azure region. A region where you can create a resource does not guarantee capacity. |
 | Auth and RBAC | Entra bearer scope `https://ai.azure.com/.default`. Roles: Cognitive Services User `a97b65f3-24c7-4388-baec-2e87135dc908` and Foundry User `53ca6127-db72-4b80-b1b0-d745d6d5456d`. | Entra bearer scope `https://ai.azure.com/.default` by default. Role: Cognitive Services OpenAI User `5e0bd9bd-7b93-4f28-af87-19fc36ad61bd`. |
 | Session schema | Flat realtime shape: `modalities`, top-level `voice`, `input_audio_format`, `output_audio_format`, `input_audio_sampling_rate`, top-level `turn_detection`. | GA nested shape: `session.type="realtime"`, `output_modalities`, `audio.input.format`, `audio.input.turn_detection`, `audio.output.voice`, `max_output_tokens`. |
 | Event names | Voice Live beta-style audio names: `response.audio.delta`, `response.audio_transcript.delta`, `conversation.item.created`, plus `response.done`, `input_audio_buffer.speech_started/stopped`, and tool events. | GA names: `response.output_audio.delta`, `response.output_audio_transcript.delta`, `conversation.item.added/.done`, `rate_limits.updated`, plus shared `response.done`, speech, and tool events. |
@@ -91,18 +86,16 @@ Capacity-wise, it behaves like Voice Live for this demo: no model deployment and
 | Noise and echo | Built-in `azure_deep_noise_suppression` and `server_echo_cancellation` enabled by default in the bridge. | `near_field`, `far_field`, or no noise-reduction block; no equivalent echo-cancellation block in this bridge. |
 | Input transcription | Built in: demo defaults to `gpt-4o-mini-transcribe` for `gpt-realtime` / `gpt-realtime-mini`, otherwise `azure-speech`; no separate deployment. | Optional and separate: `audio.input.transcription.model` must be an Azure deployment name with its own model deployment and quota. |
 | Telephony and transports | Demo uses server-side WebSocket for parity. Production options include Voice Live accelerator connectors such as ACS, Genesys AudioHook, Twilio, Infobip, Sinch, and Bandwidth. | Demo uses server-side WebSocket for parity. Production browser guidance favors WebRTC with `client_secrets`; SIP is available only in `eastus2` and `swedencentral`. |
-| Extras | Avatar, BYOM, Foundry Agent Service agent mode, audio timestamps, visemes, interim responses, Azure voices. | WebRTC ephemeral tokens, `/realtime/calls`, SIP, GA nested schema, direct deployment lifecycle control. |
+| Extras | Avatar, direct BYOM, audio timestamps, visemes, interim responses, Azure voices. Check model and feature support separately. | WebRTC ephemeral tokens, `/realtime/calls`, SIP, GA nested schema, direct deployment lifecycle control. |
 | SDK | `azure-ai-voicelive` 1.3.0 is GA; this demo uses raw WebSockets so the two bridges are line-comparable. | This demo uses raw WebSockets against the GA endpoint; production browser paths can use WebRTC + ephemeral tokens. |
-| Pricing model | Per-1M-token Voice Live tiers: Pro / Basic / Lite / BYO; mini models are Basic. Exact Voice Live dollar prices are not quoted here because the static pricing source did not expose stable numeric values.[2] | `gpt-realtime-2.1-mini` Global Standard per 1M tokens: text in $0.60, cached text $0.06, text out $2.40; audio in $10.00, cached audio $0.30, audio out $20.00. |
+| Pricing model | Check the current Voice Live tier and add any Azure speech or optional feature meters. Mini models are Standard. Foundry self-deployed includes the existing model's charges. | Check the deployment's text/audio input/output prices and cached-input meters for the region and SKU. Compare cost per completed call, not token counts alone. |
 | Monitoring notes | App logs one `voice_turn` JSON line per turn to Log Analytics; use app-side TTFA, response time, tokens/min, and busy counts. | Same app-side metrics, plus Azure OpenAI Requests by status code, token metrics, and Realtime API Seconds Used. App-side timestamps remain primary for latency. |
 
-Footnotes: [1] `gpt-realtime-mini` retirement rows conflict in the model retirement schedule. [2] Re-check Voice Live dollar pricing in the rendered pricing page or Azure Pricing Calculator before quoting. [3] Realtime deployment `sku.capacity` is in capacity units. Observed 2026-09-29 (`az cognitiveservices model list` and a live deployment): `gpt-realtime-2.1-mini` 2026-07-07 = 10,000 TPM + 20 RPM per unit; `gpt-realtime-mini` 2025-12-15 = 10,000 TPM + 3 RPM per unit. The quota row is labelled `Requests Per Minute - <model> - GlobalStandard` but is counted in these units. [4] `gpt-realtime-2.1-mini` is preview in Voice Live even though it is GA in Azure OpenAI Realtime. [5] Data Zone Standard pricing meters exist for some realtime models, but the region-availability matrix showed no Data Zone rows when verified. [6] Voice Live quota page (checked 2026-09-28) lists 100 NCPM / <=120,000 TPM for S0 but gives the formula example 30 NCPM x 4,000 = 120,000 TPM; the two can't both hold. Voice Live BYOM profiles call your own Foundry deployment, so that deployment's quota also applies in BYOM mode.
+For current pricing and limits, see [Sources](#sources). The historical model-unit observations are in the [changelog](../CHANGELOG.md); they don't establish your effective quota.
 
 ## What changes in the code
 
-The bridge line counts after `app-realtime` completed are: `examples\voice-live-api\src\voice_live_bridge.py` = **208 lines**; `examples\realtime-api\src\realtime_api_bridge.py` = **193 lines**.
-
-The payloads below were rendered from the real bridge methods with default API settings and a generic empty-tool profile; in the running demo, `instructions` and `tools` are injected by the shared profile loader.
+Realtime and Voice Live both send `session.update`, but their payloads differ. The examples below use an empty-tool profile to expose the schema; the running apps inject instructions and tools from the shared profile. The Foundry bridge sends neither payload: `scripts\create-voice-agent.py` saves those defaults on the versioned agent and the bridge waits for `session.created`.
 
 <table>
 <tr>
@@ -197,13 +190,13 @@ Use this generic sizing formula before cutover:
 required TPM ~= p90 tokens/minute per active call x target concurrent calls
 ```
 
-Worked example: if a realistic call profile measures **~80K TPM/call p90** and the target is **20 concurrent calls**, then **80K x 20 ~= 1.6M TPM**. That is far above the Voice Live default **120K TPM/resource** and above the documented base Realtime default **100K TPM** quota. The symptom may be long pauses and degraded time-to-first-audio before obvious errors appear.
+Worked example: if a test profile measures **8K TPM/call p90** and the target is **20 concurrent calls**, then **8K × 20 ≈ 160K TPM** before adding headroom. It is an illustration, not a measured result or a service limit. Long pauses and degraded time to first audio can appear before visible throttling.
 
 How each option handles that:
 
 - **Voice Live API:** request a new-connections/min increase, which raises the dependent TPM limit, and/or shard across resources. Confirm the 100 new-connections/min gate separately from steady concurrent sessions.
-- **Foundry voice agent:** same Voice Live limit model as Voice Live API; in shared mode it shares the resource limit with the Voice Live example, so run one at a time or use a separate resource for fair capacity tests.
-- **Realtime API:** secure subscription-level quota for the model/global pool, choose a supported region with available capacity, and set deployment capacity within the available capacity units (`az cognitiveservices usage list`; 1 unit = 10K TPM + 20 RPM for `gpt-realtime-2.1-mini`).
+- **Foundry voice agent:** shares the resource's Voice Live limits with the Voice Live example in shared mode. Run one path at a time or use separate resources for capacity characterization. A self-deployed model also draws from the selected deployment's quota.
+- **Realtime API:** secure quota for the model and deployment type, choose a supported region with available capacity, and confirm the resulting deployment's TPM and RPM.
 - **All three apps:** keep each app's `MAX_CONCURRENT_SESSIONS` below its validated capacity envelope. Browser overflow gets `busy` + `1013`; ACS/Twilio use configured overflow or reject/end the call; Asterisk sends `HANGUP` for dialplan fallback. There is no built-in human queue; see [architecture](./01-architecture.md#end-to-end-data-flow).
 
 Token-reduction levers are usually cheaper than quota: trim instructions and tool schemas, keep spoken answers to one or two sentences, cap or delete history with `conversation.max_history_items`, and load test with the same prompts, audio cadence, and tool frequency expected in production. Upstream unheard-audio truncation via `conversation.item.truncate` remains future hardening; the current bridge flushes/cancels/discards playback but does not implement that truncation.
@@ -214,26 +207,11 @@ Token-reduction levers are usually cheaper than quota: trim instructions and too
 
 | | Direction | Summary |
 |---|---|---|
-| <img src="./assets/icons/speech.svg" width="24" alt=""/> | Realtime API to Voice Live API | Swap endpoint/RBAC, drop the deployment, reshape `session.update` to the flat schema, map events, pick voice/VAD options, load test |
-| <img src="./assets/icons/azure-openai.svg" width="24" alt=""/> | Voice Live API to Realtime API ![GA](./assets/badges/ga.svg) | Add a realtime deployment, reshape to the nested GA schema, replace Azure-specific audio features, confirm quota/region/lifecycle |
+| <img src="./assets/icons/azure-openai.svg" width="24" alt=""/> | Realtime preview → Realtime v1 ![GA](./assets/badges/ga.svg) | Keep the deployment; move to the v1 URL, nested session and renamed events. |
+| <img src="./assets/icons/speech.svg" width="24" alt=""/> | Realtime → Voice Live | Swap the upstream URL and access; convert to the flat session and Voice Live events. Retain the Realtime deployment for rollback. |
+| <img src="./assets/icons/foundry-agent-service.svg" width="24" alt=""/> | Realtime → Foundry voice agent | Save a versioned definition, switch to the project v1 URL, and retain client tools. Choose managed or a compatible existing deployment. |
 
-Realtime API to Voice Live API:
-
-1. Change the upstream endpoint, token scope if needed, and RBAC from Cognitive Services OpenAI User to Cognitive Services User + Foundry User.
-2. Replace the model deployment reference with a Voice Live `model` query parameter; remove deployment Bicep and deployment capacity from infra.
-3. Reshape `session.update` from nested GA schema into the flat Voice Live schema.
-4. Map event names: the shared bridge already accepts the Voice Live and GA Realtime aliases for audio, transcript, item, speech, tool, and response events.
-5. Pick an Azure or OpenAI voice, VAD mode, noise suppression, echo cancellation, and transcription option.
-6. Load test with the probe at target concurrency; request a Voice Live new-connections/min increase if the target profile exceeds the default envelope.
-
-Reverse path, Voice Live API to Realtime API:
-
-1. Add an Azure OpenAI realtime model deployment and select version/upgrade behavior.
-2. Reshape the flat session payload into the nested GA schema.
-3. Replace Azure-specific voice/audio features with the Realtime equivalents or app-side processing.
-4. Confirm quota, region capacity, lifecycle dates, and optional transcription deployment before cutover.
-
-The safest operating pattern is to keep both upstreams behind the same `RealtimeStyleBridge` interface until capacity, quality, and cost are validated with the same workload.
+Use the [migration playbook](./11-migrate-from-realtime.md) to compare the changes, run the same scripted call, and route new sessions only after the target meets your acceptance gates.
 
 ## How to reproduce
 
@@ -271,13 +249,13 @@ After deployment, run the shared tests and load probe from [04-testing.md](04-te
 
 ## <img src="./assets/icons/file.svg" width="28" alt=""/> Sources
 
-Verified 2026-09-25; re-verify model lifecycle, regions, quota, and pricing before production use.
+Release stage, API contracts and model lifecycle re-checked 2026-12-01. Verify region access, effective quota and pricing for your environment before cutover.
 
 | Topic | Where to re-check |
 |---|---|
 | Voice Live API | Reference, overview, release notes, quotas, regions and pricing pages (first six links below) |
 | Realtime API | How-to, WebRTC how-to, retirement schedule, quotas, quota management, region matrix and pricing (next links) |
-| Repo code | The bridges, Bicep resources, `azure.yaml` and example READMEs listed last |
+| Foundry voice agent ![GA](./assets/badges/ga.svg) | [Feature stage](https://learn.microsoft.com/en-us/azure/foundry/agents/overview#general-availability-and-preview-features), [SDK and setup](https://learn.microsoft.com/en-us/azure/foundry/agents/quickstarts/prompt-voice-agent), [migration wire contract](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/migrate-from-voice-live), [pricing](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/voice-agent-pricing) |
 
 - Voice Live API reference: https://learn.microsoft.com/en-us/azure/ai-services/speech-service/voice-live-api-reference-2026-07-15
 - Voice Live overview, models, features, and pricing tiers: https://learn.microsoft.com/en-us/azure/ai-services/speech-service/voice-live
@@ -299,4 +277,4 @@ Verified 2026-09-25; re-verify model lifecycle, regions, quota, and pricing befo
 
 **Next:** [07 Telephony and shared endpoint](./07-telephony-and-shared-endpoint.md)
 
-*Last updated: 2026-10-02*
+*Last updated: 2026-12-01*

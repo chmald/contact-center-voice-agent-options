@@ -1,6 +1,22 @@
-# Changelog — Voice Live API vs. GPT Realtime API
+# Changelog — Realtime, Voice Live and Foundry voice agents
 
 Change history for the reusable demo pattern. Entries are newest-first.
+
+---
+
+## [Unreleased] - 2026-12-01
+
+### Changed
+
+- Moved the Foundry example to project `api-version=v1`: Entra only, no preview opt-in or startup session override, and support for pinning via `agent_version_override`. Agent creation now uses `azure-ai-projects` 2.11.0 on the stable authoring API and saves PCM16 at 24 kHz. The probe checks the same path.
+- Added Foundry `self_deployed` mode for an eligible existing deployment; the managed model is still the default. Conversation storage is now opt-in. The app-side client functions, browser media pipeline, and optional phone adapters are unchanged.
+- Added the three-way browser comparison, the [migration playbook](./docs/11-migrate-from-realtime.md), and a refreshed [one-page PDF](./docs/assets/comparison-one-pager.pdf). The playbook covers model reuse, the same-call rehearsal, acceptance gates, and new-session rollback.
+
+### Verification and source contracts
+
+- Verified [Foundry core GA and preview boundaries](https://learn.microsoft.com/en-us/azure/foundry/agents/overview#general-availability-and-preview-features), the [project route, v1 events, and version override](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/migrate-from-voice-live), [model and audio configuration](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/configure-voice-agent), and [direct Voice Live BYOM](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/how-to-bring-your-own-model). The Foundry text-agent integration is not the project voice endpoint.
+- Updated the deployment retirement date for `gpt-realtime-2.1-mini` version `2026-07-07` to **2027-07-31** per the [retirement schedule](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule). Replaced stale fixed Voice Live TPM figures with the current [resource quota guidance](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/speech-services-quotas-and-limits#voice-live-quotas-and-limits-per-resource).
+- The revised Foundry API and tool exchange were validated locally. No Azure resource, Foundry agent version, or phone route was changed; the September preview runs do not establish live `v1` behavior.
 
 ---
 
@@ -294,4 +310,4 @@ The code reconciliation pass used the actual `shared\`, `config\`, `loadtest\`, 
 
 ---
 
-*Last updated: 2026-09-25*
+*Last updated: 2026-12-01*

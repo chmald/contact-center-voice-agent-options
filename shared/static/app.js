@@ -26,8 +26,14 @@ const pendingBubbles = {};
 
 async function loadInfo() {
   const info = await fetch("/api/info").then((r) => r.json());
-  els.title.textContent = `${info.api} Voice Agent`;
+  els.title.textContent = info.api;
   els.subtitle.textContent = `${info.assistant_name} | ${info.model} | ${info.voice}`;
+  for (const option of document.querySelectorAll("[data-voice-api]")) {
+    if (option.dataset.voiceApi === info.api) {
+      option.setAttribute("aria-current", "true");
+      option.querySelector(".active-option").hidden = false;
+    }
+  }
 }
 
 function setStatus(message) {
@@ -165,7 +171,7 @@ function addTranscript(role, text, final) {
 function addToolCall(message) {
   const entry = document.createElement("div");
   entry.className = "tool-entry";
-  entry.textContent = `${message.name}: ${JSON.stringify(message.result)}`;
+  entry.textContent = `${message.name}(${JSON.stringify(message.arguments)}) -> ${JSON.stringify(message.result)}`;
   els.tools.prepend(entry);
 }
 

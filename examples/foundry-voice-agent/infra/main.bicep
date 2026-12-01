@@ -4,7 +4,7 @@ targetScope = 'subscription'
 @maxLength(64)
 param environmentName string
 
-// Voice agents need BOTH Foundry Agent Service and Voice Live in the region (voice agents are public preview).
+// Use a demo region that supports both Foundry Agent Service and the selected voice model.
 // Re-check before use: https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/limits-quotas-regions
 @allowed([
   'centralus'
@@ -30,13 +30,18 @@ param principalId string = ''
 ])
 param principalType string = 'User'
 
-@description('Managed Voice Live model the voice agent runs on (no deployment, no Azure OpenAI quota).')
-@allowed([
-  'gpt-realtime-2.1-mini'
-  'gpt-realtime-mini'
-  'gpt-realtime'
-])
+@description('Managed model name or the name of a compatible existing deployment in the Foundry resource.')
+@minLength(1)
 param voiceAgentModel string = 'gpt-realtime-2.1-mini'
+
+@allowed([
+  'managed'
+  'self_deployed'
+])
+param voiceAgentModelType string = 'managed'
+
+@description('Optional version override for new app sessions. Empty resolves the agent by name.')
+param voiceAgentVersion string = ''
 
 param voiceAgentVoice string = 'en-US-Ava:DragonHDLatestNeural'
 
@@ -88,6 +93,8 @@ module resources 'modules/resources.bicep' = {
     principalId: principalId
     principalType: principalType
     voiceAgentModel: voiceAgentModel
+    voiceAgentModelType: voiceAgentModelType
+    voiceAgentVersion: voiceAgentVersion
     voiceAgentVoice: voiceAgentVoice
     voiceAgentName: voiceAgentName
     voiceAgentProjectName: voiceAgentProjectName
@@ -123,8 +130,9 @@ output VOICE_AGENT_PROJECT string = resources.outputs.VOICE_AGENT_PROJECT
 output VOICE_AGENT_PROJECT_ENDPOINT string = resources.outputs.VOICE_AGENT_PROJECT_ENDPOINT
 output VOICE_AGENT_NAME string = voiceAgentName
 output VOICE_AGENT_MODEL string = voiceAgentModel
+output VOICE_AGENT_MODEL_TYPE string = voiceAgentModelType
+output VOICE_AGENT_VERSION string = voiceAgentVersion
 output VOICE_AGENT_VOICE string = voiceAgentVoice
-output VOICE_AGENT_API_VERSION string = '2026-07-15'
 output FOUNDRY_RESOURCE_NAME string = resources.outputs.FOUNDRY_RESOURCE_NAME
 output PUBLIC_BASE_URL string = resources.outputs.PUBLIC_BASE_URL
 output TELEPHONY_PROVIDERS string = telephonyProviders

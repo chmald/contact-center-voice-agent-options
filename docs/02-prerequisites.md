@@ -13,7 +13,7 @@
 <p>
   <img src="./assets/badges/version.svg" alt="Version v1.4.2">
   <img src="./assets/badges/ga.svg" alt="Voice Live and Realtime: GA">
-  <img src="./assets/badges/public-preview.svg" alt="Foundry voice agent: Public preview">
+  <img src="./assets/badges/static-only.svg" alt="New Foundry route validated locally">
   <img src="./assets/badges/optional.svg" alt="Phone channels are optional">
 </p>
 
@@ -143,9 +143,9 @@ Deploy all examples to the same AI region when comparing latency. If you split r
 
 ### Component availability matrix
 
-Snapshot as of **2026-09-25**. Verify at deployment time.
+These are demo candidates from the **2026-09-25** region snapshot, not an exhaustive current availability list. Verify the actual model, deployment SKU, voice and channel at deployment time.
 
-| Region | Voice Live `gpt-realtime-mini` <img src="./assets/badges/ga.svg" alt="GA"> | Realtime Global Standard family <img src="./assets/badges/ga.svg" alt="GA"> | Foundry voice agent <img src="./assets/badges/public-preview.svg" alt="Public preview"> | Container Apps managed environment | Recommended use |
+| Region | Voice Live `gpt-realtime-mini` <img src="./assets/badges/ga.svg" alt="GA"> | Realtime Global Standard family <img src="./assets/badges/ga.svg" alt="GA"> | Foundry realtime voice agent <img src="./assets/badges/ga.svg" alt="GA"> | Container Apps managed environment | Recommended use |
 |---|---|---|---|---|---|
 | `centralus` | Confirmed | Confirmed | Re-check Agent Service + Voice Live support | Verify | Tier 1 same-region bake-off |
 | `eastus2` | Confirmed | Confirmed | Re-check Agent Service + Voice Live support | Verify | Tier 1 same-region bake-off |
@@ -205,11 +205,11 @@ For S0 Voice Live resources, the verified limits are:
 |---|---|
 | New connections per minute | 100 |
 | Maximum connection length | 60 minutes per session |
-| Tokens per minute | 120,000 |
+| Tokens per minute | Confirm the effective token limit for the resource |
 
-Only new connections per minute (NCPM) is directly adjustable; the TPM limit increases automatically with it using **TPM = NCPM × 4,000**. Request increases through the Azure portal support-request path (not the Azure OpenAI quota form). Note that Learn is internally inconsistent here: the table lists 100 NCPM and ≤ 120,000 TPM, while the formula example uses 30 NCPM → 120,000 TPM; plan with 120,000 TPM until support confirms the resource's effective limit.
+Request increases through Azure support. The [current quota reference](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/speech-services-quotas-and-limits#voice-live-quotas-and-limits-per-resource) describes how adjusting the connection limit affects token throughput. Confirm the effective limit and test it separately from the connection rate.
 
-Voice Live's natively supported models and Foundry voice-agent managed models are **not a deployment**, so they do not draw from Azure OpenAI deployment quota and need no per-version quota request. Voice Live removes model deployment management, but high-concurrency workloads still need capacity planning against these per-resource limits. The full side-by-side quota comparison is in [07 — Telephony and the shared AI endpoint](07-telephony-and-shared-endpoint.md#quota-and-limits-voice-live-vs-realtime-api).
+Voice Live and Foundry voice-agent managed models do not use your own deployment quota. A self-deployed model adds its deployment limits; resource limits still apply. The full side-by-side comparison is in [07 — Telephony and the shared AI endpoint](07-telephony-and-shared-endpoint.md#quota-and-limits-voice-live-vs-realtime-api).
 
 ---
 
@@ -217,18 +217,18 @@ Voice Live's natively supported models and Foundry voice-agent managed models ar
 
 Realtime model retirement source: https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule
 
-Known lifecycle points from the verified brief:
+Published retirement dates checked **2026-12-01**:
 
-| Model | Version | Status in brief | Retirement note |
+| Model | Version | Status | Retirement date |
 |---|---|---|---|
-| `gpt-realtime-2.1-mini` | `2026-07-07` | <img src="./assets/badges/ga.svg" alt="GA"> | 2027-06-25 |
-| `gpt-realtime-mini` | `2025-12-15` | <img src="./assets/badges/ga.svg" alt="GA"> | Conflicting duplicate rows: 2026-12-15 vs. 2027-06-15 |
-| `gpt-realtime-mini` | `2025-10-06` | <img src="./assets/badges/ga.svg" alt="GA"> | Conflicting duplicate rows: 2026-09-21 vs. 2027-04-06 |
+| `gpt-realtime-2.1-mini` | `2026-07-07` | <img src="./assets/badges/ga.svg" alt="GA"> | 2027-07-31 |
+| `gpt-realtime-mini` | `2025-12-15` | <img src="./assets/badges/ga.svg" alt="GA"> | 2027-06-15 |
+| `gpt-realtime-mini` | `2025-10-06` | <img src="./assets/badges/ga.svg" alt="GA"> | 2027-04-06 |
 
 > [!CAUTION]
-> Plan against the earlier conflicting retirement date until Microsoft corrects the page.
+> Check the exact deployed version and the current schedule. The date for a deployed Azure OpenAI model isn't the lifecycle contract for a managed Voice Live model.
 
-Voice Live `gpt-realtime-2.1-mini` is preview in the verified Voice Live model table; verify regional support before relying on it for the same-model bake-off.
+Voice Live lists `gpt-realtime-2.1-mini` in the Standard tier. Verify regional support before using it for the same-model comparison.
 
 ---
 
@@ -291,13 +291,13 @@ realtime_call_cost =
 
 Do not invent audio tokens per second. Get the actual token counts from `response.done.response.usage`, the app metrics UI, Log Analytics, or `loadtest\concurrency_probe.py` output.
 
-### Voice Live Basic tier and voice-agent preview
+### Foundry voice agent
 
-The Foundry voice-agent example uses a managed Voice Live model and does not create an Azure OpenAI deployment, but it can store transcripts/audio and traces in Foundry (`store: true`). Account for Foundry Agent Service preview usage and review pricing before quoting.
+By default the Foundry example uses a managed model and does not create an Azure OpenAI deployment or store conversations. Check [Foundry voice-agent pricing](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/voice-agent-pricing) for speech, optional features and any existing deployment charges when using `self_deployed`.
 
-### Voice Live Basic tier
+### Voice Live Standard tier
 
-Voice Live `gpt-realtime-mini` and `gpt-realtime-2.1-mini` are Basic tier in the verified model table, but exact dollar values were not confirmed in the static research pass. Link only: https://azure.microsoft.com/en-us/pricing/details/cognitive-services/speech-services/
+Voice Live lists `gpt-realtime-mini` and `gpt-realtime-2.1-mini` in the Standard model tier. Check [Azure Speech pricing](https://azure.microsoft.com/en-us/pricing/details/cognitive-services/speech-services/) in your offer and region rather than using a fixed quote.
 
 ---
 
@@ -321,7 +321,7 @@ Confirm all of these before moving to deployment:
 - [ ] `azd auth login --tenant-id <tenant-id>` completed.
 - [ ] Subscription permission includes Contributor plus User Access Administrator, or Owner.
 - [ ] Resource providers are registered.
-- [ ] Region chosen from Tier 1 when doing a same-region comparison, and voice-agent preview support re-checked if using `examples\foundry-voice-agent`.
+- [ ] Region chosen from Tier 1 when doing a same-region comparison, with the selected voice agent, voice, model and channel verified.
 - [ ] Realtime quota checked with `az cognitiveservices usage list -l <region> -o table`.
 - [ ] Voice Live model availability checked in the regions tab.
 - [ ] Deployer has Foundry User for the voice-agent postprovision hook.
@@ -333,4 +333,4 @@ Confirm all of these before moving to deployment:
 
 ---
 
-*Last updated: 2026-10-02*
+*Last updated: 2026-12-01*

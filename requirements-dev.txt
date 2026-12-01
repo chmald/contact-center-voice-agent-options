@@ -7,7 +7,7 @@ tzdata==2026.4
 numpy==2.5.3
 azure-communication-callautomation==1.6.0
 python-multipart==0.0.32
-azure-ai-projects==2.7.0
+azure-ai-projects==2.11.0
 pytest==9.1.1
 pytest-asyncio==1.4.0
 httpx==0.28.1

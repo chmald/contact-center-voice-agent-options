@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Voice Live API vs Realtime API GA comparison</title>
+  <title>Voice agent options and migration paths</title>
   <style>
     @page { size: Letter; margin: 0.36in; }
     * { box-sizing: border-box; }
@@ -22,7 +22,7 @@
     code { font-family: Consolas, "Courier New", monospace; font-size: 92%; color: #323130; white-space: normal; overflow-wrap: anywhere; }
     a { color: #005a9e; overflow-wrap: anywhere; }
     .bottom { margin-bottom: 5px; font-size: 8.4pt; }
-    .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px; align-items: start; }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
     .grid > * { min-width: 0; }
     .box { border: 1px solid #c7e0f4; border-left: 4px solid #0078D4; border-radius: 4px; padding: 5px 6px; background: #f8fbff; }
     ul, ol { margin: 2px 0 2px 15px; padding: 0; }
@@ -30,15 +30,13 @@
     table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 3px 0 5px; page-break-inside: avoid; }
     th, td { border: 0.6px solid #d2d0ce; padding: 2px 3px; vertical-align: top; overflow-wrap: anywhere; }
     th { background: #deecf9; color: #004578; font-weight: 700; }
-    .compare { font-size: 6.25pt; line-height: 1.08; }
+    .compare { font-size: 7.3pt; line-height: 1.17; }
     .compare th:nth-child(1) { width: 16%; }
-    .compare th:nth-child(2), .compare th:nth-child(3) { width: 42%; }
-    .mini { font-size: 6.5pt; line-height: 1.1; }
-    .mini th:first-child { width: 28%; }
+    .compare th:not(:first-child) { width: 28%; }
+    .mini { font-size: 7.3pt; line-height: 1.17; }
+    .mini th:first-child { width: 24%; }
     .callout { background: #fff4ce; border: 1px solid #ffb900; border-radius: 4px; padding: 4px 6px; margin: 4px 0; }
-    .sources { font-size: 5.9pt; color: #605e5c; line-height: 1.08; }
-    .pill { display: inline-block; color: #fff; background: #0078D4; border-radius: 10px; padding: 1px 5px; font-weight: 600; }
-    .nowrap { white-space: nowrap; }
+    .sources { font-size: 6.8pt; color: #605e5c; line-height: 1.18; }
     @media screen {
       body { max-width: 1080px; margin: 0 auto; padding: 24px; font-size: 10pt; line-height: 1.35; }
       h1 { font-size: 22pt; }
@@ -58,88 +56,48 @@
   </style>
 </head>
 <body>
-  <h1>Azure AI Voice Live API vs Azure OpenAI GPT Realtime API (GA deep dive)</h1>
-  <p class="bottom"><strong>Bottom line:</strong> two-GA-API deep dive. The repo also includes a Foundry voice agent public preview; see the <a href="../../README.md">root README</a> for the full three-way table. Same model family, same browser app, same Python bridge pattern; the difference is who manages deployment, capacity/quota, voice/audio processing, and lifecycle risk.</p>
+  <h1>Voice agent options and migration paths</h1>
+  <p class="bottom"><strong>All three core paths are generally available.</strong> If you already use Azure OpenAI Realtime, you can stay on v1, switch to Voice Live for Azure speech features, or move your agent configuration into a versioned Foundry project. The right choice depends on what you want to operate.</p>
 
   <div class="grid">
     <div class="box">
-      <h2>Use Voice Live when...</h2>
-      <ul>
-        <li>You want managed models and no model deployment.</li>
-        <li>You prefer per-resource Voice Live limits over per-model deployment quota.</li>
-        <li>You need Azure neural/HD/custom voices, built-in transcription, semantic VAD, noise suppression, echo cancellation, Avatar, BYOM, or agent mode.</li>
-        <li>You can request new-connections/min increases when concurrency requires it.</li>
-      </ul>
+      <h2>Stay on Realtime v1</h2>
+      <p>Keep control of deployment sizing, model version, session logic and transport. Best fit if the current architecture already meets your requirements.</p>
     </div>
     <div class="box">
-      <h2>Use Realtime when...</h2>
-      <ul>
-        <li>You need model version, deployment name, capacity, and upgrade control.</li>
-        <li>You already have realtime quota and regional capacity.</li>
-        <li>You need the GA nested schema, WebRTC ephemeral tokens, or direct SIP on the realtime surface.</li>
-        <li>You accept no PTU, constrained regions, quota forms, and lifecycle-date management.</li>
-      </ul>
+      <h2>Switch to Voice Live</h2>
+      <p>Use Azure voice and speech-processing options and a service-managed model, while keeping instructions, tools and session configuration in your app.</p>
+    </div>
+    <div class="box">
+      <h2>Adopt a Foundry voice agent</h2>
+      <p>Move instructions, voice, greeting and tools into a versioned agent. Use a managed model or reuse a compatible deployment in the Foundry resource.</p>
     </div>
   </div>
-
-  <div class="callout"><strong>Third option:</strong> <a href="../../examples/foundry-voice-agent/README.md">Foundry voice agent</a> is public preview. It stores instructions, tool declarations, voice, greeting, audio settings, versions, traces, and transcripts in a Foundry project; the bridge sends no session config and executes the tools (shared RAG). Its default is the project route <code>/api/projects/&lt;p&gt;/agents/&lt;a&gt;/endpoint/protocols/voice</code>, with managed models and no deployment. It shares Voice Live limits with the Voice Live app in shared-platform mode. Do not treat it as production-ready.</div>
 
   <h2>Core comparison</h2>
   <table class="compare">
-    <tr><th>Dimension</th><th>Voice Live API</th><th>Realtime API</th></tr>
-    <tr><td>Status / endpoint</td><td>GA <code>2026-07-15</code>; <code>wss://&lt;foundry&gt;.services.ai.azure.com/voice-live/realtime?api-version=...&amp;model=...</code>.</td><td>GA <code>/openai/v1</code>; <code>wss://&lt;resource&gt;.openai.azure.com/openai/v1/realtime?model=&lt;deployment&gt;</code>; no <code>api-version</code>.</td></tr>
-    <tr><td>Provisioning</td><td>Standalone: own <code>AIServices</code> S0 resource + project, local auth disabled; no model deployment. Shared: reuse platform resource/project.</td><td>Standalone: own <code>AIServices</code> + project + Global Standard deployment with capacity/version policy. Shared: reuse platform resource/project/deployment.</td></tr>
-    <tr><td>Models</td><td><code>gpt-realtime-mini</code> GA Basic default; <code>gpt-realtime-2.1-mini</code> preview Basic.[4]</td><td><code>gpt-realtime-2.1-mini</code> <code>2026-07-07</code> GA default, retires <code>2027-06-25</code>; <code>gpt-realtime-mini</code> retirement rows conflict.[1]</td></tr>
-    <tr><td>Capacity</td><td>Not a deployment. Listed per-resource defaults: &le;120K TPM, 100 new connections/min, &le;60-min sessions. Request a connection-limit increase; confirm effective TPM because the documented formula and defaults disagree.[6]</td><td>Deployment <strong>capacity units</strong>: <code>gpt-realtime-2.1-mini</code> 1 unit = 10,000 TPM + 20 RPM (default quota often 10 units = 100K TPM / 200 RPM; the portal shows TPM). Pooled per subscription + model version; no PTU.[3]</td></tr>
-    <tr><td>Regions</td><td><code>centralus</code>, <code>eastus2</code>, <code>swedencentral</code>, <code>westus2</code> confirmed for demo default; coverage varies.</td><td>Global Standard: <code>canadacentral</code>, <code>centralus</code>, <code>eastus2</code>, <code>francecentral</code>, <code>swedencentral</code>, <code>southindia</code>; DZS conflict.[5]</td></tr>
-    <tr><td>Auth / RBAC</td><td>Scope <code>https://ai.azure.com/.default</code>; Cognitive Services User <code>a97b...908</code> + Foundry User <code>53ca...56d</code>.</td><td>Scope <code>https://ai.azure.com/.default</code>; Cognitive Services OpenAI User <code>5e0b...61bd</code>.</td></tr>
-    <tr><td>Schema / events</td><td>Flat <code>session.update</code>; <code>response.audio.delta</code>, <code>response.audio_transcript.delta</code>, <code>conversation.item.created</code>.</td><td>Nested GA schema; <code>response.output_audio.delta</code>, <code>response.output_audio_transcript.delta</code>, <code>conversation.item.added/.done</code>, <code>rate_limits.updated</code>.</td></tr>
-    <tr><td>Audio features</td><td>Azure/OpenAI voices, Azure semantic VAD, deep noise suppression, server echo cancellation, built-in transcription.</td><td>OpenAI voices, semantic/server VAD, near/far-field noise reduction, optional separate transcription deployment.</td></tr>
-    <tr><td>Transports / extras</td><td>Server WSS in demo, with shared ACS, Twilio, and Asterisk (<code>chan_websocket</code>) adapters; Avatar, BYOM, agent mode, timestamps/visemes.</td><td>Server WSS in demo with the same ACS/Twilio/Asterisk adapters; WebRTC client secrets, <code>/realtime/calls</code>, SIP in limited regions.</td></tr>
-    <tr><td>Pricing / monitoring</td><td>Per-1M-token Voice Live tiers; mini = Basic; no quoted dollar prices.[2] App metrics to Log Analytics.</td><td><code>2.1-mini</code> Global per 1M: text $0.60/$0.06 cached/$2.40 out; audio $10/$0.30 cached/$20 out. Add Azure OpenAI request/token/seconds metrics.</td></tr>
+    <thead><tr><th scope="col">Dimension</th><th scope="col">Azure OpenAI Realtime</th><th scope="col">Voice Live API</th><th scope="col">Foundry voice agent</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">WebSocket</th><td><code>/openai/v1/realtime?model=&lt;deployment&gt;</code> on the Azure OpenAI host. No date-based version.</td><td><code>/voice-live/realtime?api-version=2026-07-15&amp;model=&lt;model&gt;</code> on the Voice Live resource.</td><td><code>/api/projects/&lt;project&gt;/agents/&lt;agent&gt;/endpoint/protocols/voice?api-version=v1</code> on the Foundry host. No preview header for core realtime.</td></tr>
+      <tr><th scope="row">Session setup</th><td>App sends nested <code>session.update</code>.</td><td>App sends flat <code>session.update</code> with Voice Live audio and VAD settings.</td><td>Saved agent definition; wait for <code>session.created</code> without a startup override. Set <code>agent_version_override</code> to pin a tested version.</td></tr>
+      <tr><th scope="row">Audio output</th><td><code>response.output_audio.*</code>; OpenAI voices.</td><td><code>response.audio.*</code>; Azure or OpenAI voices with supported models.</td><td><code>response.output_audio.*</code>; Voice Live audio defaults on the saved agent.</td></tr>
+      <tr><th scope="row">Model and quota</th><td>Your realtime deployment and its TPM/RPM quota. Check version, region and capacity.</td><td>Managed model by default; Voice Live resource and session limits apply.</td><td>Managed or eligible <code>self_deployed</code> model. Voice Live limits apply; self-deployed also uses your deployment's quota.</td></tr>
+      <tr><th scope="row">Tools and storage</th><td>App declares and executes functions in the demo.</td><td>App declares and executes the same functions.</td><td>Agent declares; app executes client functions. Recordings and transcripts are not stored by default in the demo.</td></tr>
+      <tr><th scope="row">Phone and browser</th><td colspan="3">Same server WebSocket app and optional ACS, Twilio or Asterisk bridge in this demo. Realtime WebRTC/SIP and Foundry's native Twilio/Teams Phone are separate integrations, not wire-compatible substitutes.</td></tr>
+    </tbody>
   </table>
 
-  <div class="grid">
-    <div>
-      <h2>Code changes</h2>
-      <p><span class="pill">208 lines</span> Voice Live bridge vs <span class="pill">193 lines</span> Realtime bridge (<span class="pill">224 lines</span> preview voice-agent bridge).</p>
-      <table class="mini">
-        <tr><th>Hook</th><th>Delta</th></tr>
-        <tr><td><code>build_url</code></td><td>Voice Live adds <code>/voice-live/realtime</code>, <code>api-version</code>, and model query. Realtime adds <code>/openai/v1/realtime</code> and deployment query.</td></tr>
-        <tr><td><code>build_headers</code></td><td>Both use Entra; Realtime scope is env-overridable.</td></tr>
-        <tr><td><code>session.update</code></td><td>Voice Live flat schema + Azure audio features; Realtime nested GA schema + optional transcription deployment.</td></tr>
-        <tr><td>Events</td><td>Shared bridge accepts both audio/item naming families.</td></tr>
-        <tr><td>Infra</td><td>All standalone examples create a Foundry resource + <code>voice-agents</code> project; shared mode reuses the platform. Realtime adds deployment/capacity/version policy. Each app has its own ACR, logs, identity, and <code>SessionHub</code>; code is shared, admission is not.</td></tr>
-      </table>
-    </div>
-    <div>
-      <h2>Capacity implication</h2>
-      <p><strong>Formula:</strong> p90 TPM/call x concurrent calls. Example: ~80K TPM/call x 20 calls ~= 1.6M TPM. Both APIs need sizing; Voice Live and the voice agent shift from deployment quota to per-resource connection/TPM limits; in shared mode they share the same limit.</p>
-      <p><strong>Reduce tokens:</strong> shorter instructions/tools, concise answers, history cap/delete, realistic load tests. Unheard-audio <code>conversation.item.truncate</code> remains future hardening, not implemented.</p>
-      <div class="callout"><strong>Confirm before cutover:</strong> approved quota/limit increase, validated region capacity, p90 TTFA, busy count, and rollback path.</div>
-    </div>
-  </div>
+  <div class="callout"><strong>Check feature status separately.</strong> Foundry GPT-Live, inline subagents, post-call delivery, SIP writes and telephony campaigns still require preview opt-in. Voice monitoring and evaluation are also preview. GA service status does not make this reference demo production-ready.</div>
 
-  <h2>Migration path and reproduction</h2>
-  <div class="grid">
-    <div>
-      <ol>
-        <li>Change endpoint, auth scope if needed, and RBAC.</li>
-        <li>Remove or add model deployment depending on direction.</li>
-        <li>Reshape <code>session.update</code> flat <span class="nowrap">↔</span> nested.</li>
-        <li>Map events; shared bridge already accepts both.</li>
-        <li>Pick voice/VAD/noise/transcription options.</li>
-        <li>Load test; request Voice Live connection increase or Realtime quota before cutover.</li>
-      </ol>
-    </div>
-    <div>
-      <p><strong>First pin the tenant:</strong> <code>az login --tenant &lt;TENANT_ID&gt;</code>, <code>azd auth login --tenant-id &lt;TENANT_ID&gt;</code>, then per example <code>azd env set AZURE_TENANT_ID</code> / <code>AZURE_SUBSCRIPTION_ID</code> / <code>AZURE_LOCATION</code>. Never a bare <code>azd up</code>.</p>
-      <p><strong>Deploy:</strong> <code>cd examples\voice-live-api</code>, <code>cd examples\realtime-api</code>, or <code>cd examples\foundry-voice-agent</code>, then <code>azd up</code>. For the voice agent, profile edits require <code>azd hooks run postprovision</code>.</p>
-      <p>See <a href="../03-deployment.md">deployment</a>, <a href="../04-testing.md">testing</a>, and <a href="../01-architecture.md">architecture</a>. Keep both behind the same bridge interface until cost, quality, and capacity pass.</p>
-    </div>
-  </div>
+  <h2>How to migrate an existing Realtime app</h2>
+  <table class="mini">
+    <tr><th scope="row">Realtime preview → v1</th><td>Keep your deployment. Update the URL, nested session schema and renamed events. For WebRTC, migrate both the client-secret and call endpoints.</td></tr>
+    <tr><th scope="row">Realtime → Voice Live</th><td>Update endpoint and access rights; flatten session settings and map audio/transcript events. Use a supported managed-model name rather than a deployment alias.</td></tr>
+    <tr><th scope="row">Realtime → Foundry</th><td>Publish a realtime voice-agent version. Move prompt, greeting and audio defaults to the definition; keep function handlers. Connect with Entra to the project v1 route and test the pinned version.</td></tr>
+  </table>
+  <p><strong>Run the same call on each path:</strong> check one greeting, the leading-zero ZIP tool argument, playback interruption, recovery after failure, p90 time to first audio, throttles, and cost per call. Check quota and retention at target load. Send a small cohort of new sessions to the target, keep the old Realtime endpoint available, and route new sessions back if a gate fails. Do not switch upstreams mid-call.</p>
 
   <h2>Sources</h2>
-  <p class="sources">Verified 2026-09-25; local content revised 2026-09-30 (not a new external verification). <a href="../06-comparison-one-pager.md#sources">Full comparison and source list</a>: Voice Live reference, overview, release notes, quotas, regions, pricing; Azure OpenAI Realtime/WebRTC, retirement, quotas, regions, pricing, Retail Prices API. Re-verify lifecycle, regions, quota, and pricing before production use. [1] retirement conflict; [2] no Voice Live dollars quoted; [3] capacity units observed 2026-09-29 via model catalog/live deployment (usage row labelled RPM counts units); [4] Voice Live 2.1-mini preview; [5] DZS availability conflict; [6] quota page checked 2026-09-28 lists 100 NCPM / &le;120K TPM, but TPM = NCPM &times; 4,000 gives 400K at 100 NCPM (its example uses 30 NCPM = 120K). Confirm effective TPM with support; do not infer 400K from the formula.</p>
+  <p class="sources">Contracts reviewed 2026-12-01: Microsoft Learn <a href="https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/realtime-audio-preview-api-migration-guide">Realtime preview-to-GA migration</a>, <a href="https://learn.microsoft.com/en-us/azure/ai-services/speech-service/voice-live-api-reference-2026-07-15">Voice Live 2026-07-15 API reference</a>, and <a href="https://learn.microsoft.com/en-us/azure/foundry/agents/overview#general-availability-and-preview-features">Foundry voice agent feature matrix</a>. The <a href="../11-migrate-from-realtime.md">migration playbook</a> and <a href="../06-comparison-one-pager.md#sources">full comparison</a> include setup and validation details.</p>
 </body>
 </html>
